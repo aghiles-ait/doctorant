@@ -90,3 +90,29 @@ def test_usage_is_append_only(transcripts, settings):
     sync(transcripts.db, settings)
     with pytest.raises(Exception, match="ajout seul"):
         transcripts.db.conn.execute("DELETE FROM llm_usage")
+
+
+def test_main_session_launched_as_a_research_agent_is_attributed(transcripts, settings):
+    """`claude --agent doctorant` : la session principale est celle du doctorant (passage pilote du 2026-12-07)."""
+    db = transcripts.db
+    pilot = "99999999-2222-3333-4444-555555555555"
+    path = settings.transcripts_dir / f"{pilot}.jsonl"
+    first = {**_assistant("msg_p1", 5), "sessionId": pilot}
+    # Réponse déjà enregistrée par l'ancienne version, comptée « main » sans projet (ajout seul : jamais réécrite).
+    db.conn.execute(
+        "INSERT INTO llm_usage VALUES (?, ?, NULL, 'main', NULL, 'claude-opus-5-5', ?, 10, 1000, 2000, 0, 100000)",
+        ("msg_p1", pilot, first["timestamp"].replace("Z", "+00:00")),
+    )
+    db.conn.commit()
+    _write(path, [
+        {"type": "agent-setting", "agentSetting": "doctorant", "sessionId": pilot},
+        first,
+        {**_assistant("msg_p2", 6, command=".venv/bin/research-lab corpus titles alpha"), "sessionId": pilot},
+    ])
+    sync(db, settings)
+    usages = {u.message_id: u for u in load_usage(db)}
+    for message_id in ("msg_p1", "msg_p2"):
+        assert (usages[message_id].agent_type, usages[message_id].project_id) == ("doctorant", "alpha")
+    assert usages["msg_main"].agent_type == "main" and usages["msg_main"].project_id is None
+    assert {u.message_id for u in load_usage(db, "alpha")} == {"msg_d1", "msg_d2", "msg_p1", "msg_p2"}
+    assert sync(db, settings) == 0

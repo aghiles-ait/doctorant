@@ -497,6 +497,15 @@ _MIGRATIONS: list[str] = [
             ("rating_sessions_no_delete", "rating_sessions", "une évaluation humaine est immuable"),
         ]
     ),
+    # 13 — agent d'une session principale lancée avec `claude --agent <nom>` (transcription : ligne
+    # « agent-setting ») : llm_usage reste en ajout seul, l'attribution de ces sessions se lit ici
+    """
+    CREATE TABLE session_agents (
+        session_id  TEXT PRIMARY KEY,
+        agent_type  TEXT NOT NULL,
+        project_id  TEXT  -- NULL : pas un agent de recherche, ou projet non identifié
+    );
+    """,
 ]
 
 SCHEMA_VERSION = len(_MIGRATIONS)

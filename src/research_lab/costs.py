@@ -5,6 +5,9 @@ chaque réponse du modèle. `sync` les relit et enregistre chaque réponse une s
 transcriptions sont effacées après quelques semaines, la base les conserve. Une réponse est attribuée à un projet
 seulement si elle vient d'un agent de recherche (doctorant, scientific-reviewer, paper-reader) dont les commandes
 `research-lab` désignent ce projet ; le reste (développement du laboratoire) est compté sans projet.
+Une session principale lancée avec `claude --agent doctorant` est celle de cet agent (ligne « agent-setting » de la
+transcription) : son attribution est conservée dans `session_agents` et appliquée à la lecture, y compris aux
+réponses enregistrées avant cette correction (llm_usage est en ajout seul ; passage pilote du 2026-12-07).
 
 Le coût est calculé avec les prix de config/costs.yaml : avec un abonnement, c'est un équivalent API.
 """
@@ -70,11 +73,15 @@ def read_transcript(path: Path, agent_type: str | None, settings: Settings, proj
     """Une entrée par réponse du modèle (la dernière occurrence fait foi : une réponse est écrite par blocs)."""
     entries: dict[str, dict] = {}
     mentions: Counter = Counter()
+    session_agent = None  # session principale lancée avec `claude --agent <nom>`
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             entry = json.loads(line)
         except json.JSONDecodeError:
             continue  # ligne en cours d'écriture
+        if entry.get("type") == "agent-setting" and entry.get("agentSetting") and session_agent is None:
+            session_agent = str(entry["agentSetting"])
+            continue
         message = entry.get("message")
         if entry.get("type") != "assistant" or not isinstance(message, dict) or not message.get("usage"):
             continue
@@ -88,7 +95,7 @@ def read_transcript(path: Path, agent_type: str | None, settings: Settings, proj
     usages = []
     for message_id, entry in entries.items():
         usage = entry["message"]["usage"]
-        kind = agent_type or entry.get("attributionAgent") or "main"
+        kind = agent_type or entry.get("attributionAgent") or session_agent or "main"
         cache = usage.get("cache_creation") or {}
         written = usage.get("cache_creation_input_tokens", 0) or 0
         write_1h = cache.get("ephemeral_1h_input_tokens", 0) or 0
@@ -111,10 +118,13 @@ def sync(db: Database, settings: Settings) -> int:
         return 0
     project_ids = {r["project_id"] for r in db.conn.execute("SELECT project_id FROM projects")}
     known = {r["message_id"] for r in db.conn.execute("SELECT message_id FROM llm_usage")}
-    new = [
-        u for path, agent_type in _transcripts(directory)
-        for u in read_transcript(path, agent_type, settings, project_ids) if u.message_id not in known
-    ]
+    new: list[Usage] = []
+    sessions: dict[str, tuple[str, str | None]] = {}
+    for path, agent_type in _transcripts(directory):
+        usages = read_transcript(path, agent_type, settings, project_ids)
+        new += [u for u in usages if u.message_id not in known]
+        if agent_type is None and usages and usages[0].agent_type != "main":
+            sessions[usages[0].session_id] = (usages[0].agent_type, usages[0].project_id)
     unique = list({u.message_id: u for u in new}.values())
     with db.transaction() as conn:
         conn.executemany(
@@ -123,12 +133,30 @@ def sync(db: Database, settings: Settings) -> int:
               u.input_tokens, u.output_tokens, u.cache_write_5m, u.cache_write_1h, u.cache_read_tokens)
              for u in unique],
         )
+        # Session encore en cours : son projet peut n'apparaître qu'après les premières réponses.
+        conn.executemany(
+            "INSERT INTO session_agents VALUES (?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET "
+            "agent_type = excluded.agent_type, project_id = COALESCE(excluded.project_id, session_agents.project_id)",
+            [(session_id, kind, project) for session_id, (kind, project) in sessions.items()],
+        )
     return len(unique)
+
+
+# Réponses d'une session principale (agent_id NULL) dont l'agent est connu par session_agents.
+_USAGE = """
+    SELECT l.message_id, l.session_id, l.agent_id,
+           CASE WHEN l.agent_id IS NULL AND s.agent_type IS NOT NULL THEN s.agent_type ELSE l.agent_type END
+               AS agent_type,
+           CASE WHEN l.agent_id IS NULL AND s.agent_type IS NOT NULL THEN COALESCE(s.project_id, l.project_id)
+               ELSE l.project_id END AS project_id,
+           l.model, l.at, l.input_tokens, l.output_tokens, l.cache_write_5m, l.cache_write_1h, l.cache_read_tokens
+    FROM llm_usage l LEFT JOIN session_agents s ON s.session_id = l.session_id
+"""
 
 
 def load_usage(db: Database, project_id: str | None = None) -> list[Usage]:
     where, params = ("WHERE project_id = ?", (project_id,)) if project_id else ("", ())
-    rows = db.conn.execute(f"SELECT * FROM llm_usage {where} ORDER BY at", params)
+    rows = db.conn.execute(f"SELECT * FROM ({_USAGE}) {where} ORDER BY at", params)
     return [Usage(**{**dict(r), "at": datetime.fromisoformat(r["at"])}) for r in rows]
 
 
