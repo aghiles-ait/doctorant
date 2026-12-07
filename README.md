@@ -7,7 +7,8 @@ Procédures d'exploitation (suivre un projet, décisions humaines, déblocage, s
 
 **Pour s'y retrouver** : `.venv/bin/research-lab serve --open` lance l'interface web sur
 http://127.0.0.1:8765 : tous les projets, diagramme d'état, livrables de chaque état, prochaine étape, qualité,
-coûts. Les données sont lues dans la base à l'ouverture : recharger la page pour actualiser. Lecture seule : les
+coûts ; onglet « Paramètres » pour les réglages communs (`config/`). Les données sont lues dans la base à
+l'ouverture : recharger la page pour actualiser. Lecture seule : les
 décisions humaines restent dans le terminal.
 
 ## Installation
@@ -353,7 +354,9 @@ de tes données de recherche.
   la dernière décision de gate, blocages de chaque étape suivante) et signale les exports périmés
   (`--repair` les régénère). Tests de reprise : nouvelle session, interruption avant l'export, au milieu
   d'une transaction ou d'une décision de gate.
-- `project transition --force` : n'importe quel état sans précondition, hors gates, tracé dans l'historique.
+- `project transition --force` : n'importe quel état sans précondition, hors gates. En avant, tracé dans l'historique ;
+  en arrière (humain seulement, identifiant à retaper), efface tout ce qu'ont produit les états suivants.
+- `project delete` : suppression définitive d'un projet (humain seulement, identifiant à retaper).
 - Évaluation de la qualité scientifique (`eval`) : `eval report <id>` calcule des indicateurs Q1 à Q5, revue
   et workflow (identifiants, provenance, citations, lecture, recherches contradictoires, hypothèses testées,
   limites, verdict, transitions forcées) ; ils mesurent ce qui est vérifiable, pas la valeur scientifique.
