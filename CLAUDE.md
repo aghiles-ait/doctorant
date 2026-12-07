@@ -65,6 +65,10 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   `corpus titles` (toutes les candidates en un appel, ~44 000 car. pour les 305 du projet, contre ~520 000 avec
   les résumés), puis `corpus abstracts` (lots de 15), décisions groupées par `corpus decide-batch`
   (`review.decide_many`, tout ou rien, un seul export). Rejet sur titre seulement si clairement hors sujet.
+  Types de publication (même leçon, rapport juridique de 203 pages retenu sur son résumé) : `scope.md` dit
+  au cadrage si les publications juridiques, politiques, de gestion, brevets, livres et rapports sont hors
+  périmètre, même avec une architecture (choix du chercheur, propre à chaque sujet : pas de règle dans le code).
+  Pas de refus d'inclusion par nombre de pages : un texte trop long reste citable, sa lecture n'est plus exigée.
 - `knowledge/papers/` : PDF et texte extrait page par page (`PAPER-xxx.pages.json`), partagés
   entre projets, non versionnés ; l'empreinte du texte est contrôlée à chaque lecture.
 - `knowledge/research.db` : **source de vérité**, partagée entre projets. Les identifiants

@@ -42,6 +42,9 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
       --include "PAPER-041 §2 — gouvernance d'agents IA par une DAO" \
       --exclude "PAPER-044 §2 — gouvernance d'entreprise, sans mécanisme décentralisé"
    ```
+   Publications juridiques, politiques ou de gestion, brevets, livres, rapports : appliquer ce que `scope.md`
+   en dit. S'il n'en dit rien, la règle du doute s'applique (garder) et le signaler dans le compte rendu pour
+   que le chercheur tranche ; ne pas inventer un critère d'exclusion absent de `scope.md`.
    Une exclusion sur le seul titre commence sa justification par « titre : ». `corpus decide <id> PAPER-xxx
    --include|--exclude --reason "…"` reste possible pour une décision isolée (révision, exclusion après lecture).
    La raison suit le format `§N — justification` (refusé sinon) : `N` est la section numérotée de `scope.md`

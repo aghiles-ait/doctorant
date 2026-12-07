@@ -104,7 +104,14 @@ and address them; the existing corpus, evidence and gaps are kept and reused.
    - in-scope and out-of-scope aspects;
    - keywords, synonyms and terms used by competing approaches;
    - search period and sources (arXiv, OpenAlex);
-   - inclusion and exclusion criteria.
+   - inclusion and exclusion criteria, including **which kinds of publication are out of scope even when
+     their topic matches**: legal, policy, political-science and management publications (state whether
+     one that also proposes an architecture or a protocol stays in or out), patents, books, theses and
+     reports. Put them in a numbered section so that the title pass of the screening can exclude them by
+     citing it (`§N — titre : publication juridique`). Mark this choice as a proposal for the researcher to
+     confirm: it decides what the gaps are measured against. Lesson from the researcher agent of
+     iexec-openclaw (2026-11-30): a 203-page legal report was kept on its abstract and only dropped after
+     30 pages of reading, because the scope did not say whether legal work with an architecture counted.
 4. `.venv/bin/research-lab project transition <project-id> LITERATURE_SEARCH`
    (refused while `scope.md` is empty).
 
