@@ -132,6 +132,29 @@ def test_openalex_follows_cursor_and_sends_credentials(fixture_text, monkeypatch
     assert len(result.hits) == 6
 
 
+@respx.mock
+def test_openalex_without_key_pages_by_number(fixture_text, monkeypatch):
+    """Sans clé, OpenAlex refuse le curseur après la première page (HTTP 401, 2026-12-07) : page=1, 2…"""
+    monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
+    page = json.loads(fixture_text("openalex_search.json"))
+    route = respx.get(f"{OPENALEX_URL}/works").mock(return_value=httpx.Response(200, json=page))
+    result = _openalex().search(SearchQuery(text="decentralized autonomous machines", max_results=6))
+    params = [c.request.url.params for c in route.calls]
+    assert [p["page"] for p in params] == ["1", "2"] and all("cursor" not in p for p in params)
+    assert {p["per-page"] for p in params} == {"6"}  # taille constante : la numérotation des pages reste juste
+    assert len(result.hits) == 6
+
+
+@respx.mock
+def test_openalex_without_key_stops_at_the_last_page(fixture_text, monkeypatch):
+    monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
+    page = json.loads(fixture_text("openalex_search.json"))
+    small = {**page, "meta": {**page["meta"], "count": 3}}
+    route = respx.get(f"{OPENALEX_URL}/works").mock(return_value=httpx.Response(200, json=small))
+    result = _openalex().search(SearchQuery(text="x", max_results=50))
+    assert route.call_count == 1 and len(result.hits) == 3 and result.total_available == 3
+
+
 # --- Client HTTP -------------------------------------------------------------
 
 

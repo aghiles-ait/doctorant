@@ -64,9 +64,10 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
      de caractères sur le projet `decentralized-ai-governance`) rend chaque lecture plus chère que la
      précédente, dépasse la fenêtre de contexte, et la compaction efface justement ce qui a été lu (leçon
      de l'agent researcher d'iexec-openclaw, 2026-11-30).
-   - **Un à la fois** : deux lecteurs en parallèle peuvent recevoir le même numéro `EV-xxx`.
+   - **Au plus 3 en parallèle** : la base attribue les numéros `EV-xxx` à l'enregistrement, deux lecteurs ne
+     peuvent pas recevoir le même ; au-delà, les comptes rendus arrivent trop nombreux à la fois pour être vérifiés.
    - Si tu ne peux pas lancer de sous-agent (tu es toi-même un sous-agent), arrête-toi et demande à ton
-     appelant de lancer `paper-reader` pour chaque publication listée, une à la fois, puis de te relancer.
+     appelant de lancer `paper-reader` pour chaque publication listée (au plus 3 en parallèle), puis de te relancer.
    - Ne relis pas toi-même les textes en entier. Pour vérifier un point précis, affiche seulement la page
      concernée (`fulltext show <id> PAPER-xxx --page N`).
    - Ce que le code exige (`review check` et la transition vers `GAP_ANALYSIS`) : chaque page du texte

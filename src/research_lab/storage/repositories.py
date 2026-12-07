@@ -648,11 +648,19 @@ class ProjectRepository:
         )
         return [Evidence.model_validate(dict(r)) for r in rows]
 
-    def add_evidence(self, evidence: Evidence) -> None:
-        row = evidence.model_dump(mode="json")
+    def add_evidence(self, evidence: Evidence) -> Evidence:
+        """Enregistre une preuve et renvoie la preuve enregistrée.
+
+        Son numéro est attribué dans la transaction (verrou d'écriture pris par BEGIN IMMEDIATE), pas avant :
+        deux lecteurs `paper-reader` lancés en parallèle obtiennent des numéros distincts (passage pilote du
+        2026-12-07, deux lectures parallèles). Le numéro porté par `evidence` est ignoré.
+        """
         with self.db.transaction() as conn:
+            evidence = evidence.model_copy(update={"evidence_id": next_evidence_id(self.db)})
+            row = evidence.model_dump(mode="json")
             conn.execute(f"INSERT INTO evidence ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
         self.export()
+        return evidence
 
     def withdraw_evidence(self, evidence_id: str, reason: str) -> None:
         with self.db.transaction() as conn:

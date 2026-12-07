@@ -53,6 +53,8 @@ adds about the paper: judge it from its text.
 - Do not write or edit any file. Do not run `corpus decide`, `project transition`,
   `evidence withdraw` on evidence you did not record in this run, or any `gate` command.
 - One paper only. Do not open other papers of the corpus.
+- One `.venv/bin/research-lab` command per Bash call (no `;`, `&&`, pipes or shell variables): anything
+  else is refused in an unattended run.
 - If the paper turns out to be outside the scope, say so with the exclusion criterion and its section number (§N) of
   `scope.md`; the doctorant decides.
 

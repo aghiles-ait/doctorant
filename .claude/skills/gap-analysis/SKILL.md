@@ -60,7 +60,7 @@ dans `research/projects/<id>/drafts/`, transmis à la CLI qui les valide et les 
    Puis trier les nouvelles publications en deux passes comme à l'état de l'art (`corpus titles <id>`, puis
    `corpus abstracts <id>`, décisions par lot avec `corpus decide-batch`, raison au format `§N — justification`),
    récupérer leur texte (`fulltext fetch`), puis faire lire chaque nouvelle incluse par l'agent `paper-reader`
-   (identifiants du projet et de la publication seulement, un à la fois ; lecture exigée par `gap check`
+   (identifiants du projet et de la publication seulement, au plus 3 en parallèle ; lecture exigée par `gap check`
    comme à l'état de l'art, mêmes pages facultatives et même plafond), qui enregistre les preuves utiles,
    **en particulier celles qui contredisent le gap** : le lui rappeler en citant le gap concerné.
 

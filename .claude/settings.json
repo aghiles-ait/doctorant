@@ -3,7 +3,17 @@
     "allow": [
       "Bash(.venv/bin/research-lab *)",
       "Bash(.venv/bin/pytest *)",
-      "Bash(.venv/bin/pytest)"
+      "Bash(.venv/bin/pytest)",
+      "Skill(gap-analysis)",
+      "Skill(literature-review)",
+      "Skill(problem-formulation)",
+      "Skill(research-writer)",
+      "Skill(scientific-critic)",
+      "Skill(scientific-watch)",
+      "Skill(solution-architect)",
+      "Skill(values-alignment)",
+      "Bash(cd /Users/aghilesaitmessaoud/Documents/doctorant/web/src && cat App.tsx api.ts components/NextStep.tsx components/ProjectList.tsx components/ui.tsx components/DocumentDialog.tsx; grep -n \"resume\\\\|next_steps\\\\|stale\" types.ts ../../src/research_lab/views.py; grep -n \"CostsPanel\" -A 25 components/tables.tsx | head -40)",
+      "Read(//Users/aghilesaitmessaoud/src/research_lab/**)"
     ],
     "deny": [
       "Edit(research/projects/**/papers.json)",

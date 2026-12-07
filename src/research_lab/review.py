@@ -188,7 +188,7 @@ def add_evidence(
         location = EvidenceLocation.FULL_TEXT
 
     evidence = Evidence(
-        evidence_id=next_evidence_id(repo.db),
+        evidence_id=next_evidence_id(repo.db),  # provisoire : repo.add_evidence attribue le numéro définitif
         project_id=repo.project_id,
         paper_id=paper_id,
         claim=claim.strip(),
@@ -200,8 +200,7 @@ def add_evidence(
         created_at=now(),
         actor=actor,
     )
-    repo.add_evidence(evidence)
-    return evidence
+    return repo.add_evidence(evidence)  # numéro définitif attribué dans la transaction
 
 
 def withdraw_evidence(repo: ProjectRepository, evidence_id: str, reason: str) -> None:

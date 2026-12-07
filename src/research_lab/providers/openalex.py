@@ -99,31 +99,34 @@ class OpenAlexProvider:
 
     def __init__(self, config: ProviderConfig, retry: RetryConfig, sleep: Callable[[float], None] = time.sleep) -> None:
         self._config = config
-        self._http = HttpClient(config, retry, sleep=sleep, params=auth_params())
+        auth = auth_params()
+        self._http = HttpClient(config, retry, sleep=sleep, params=auth)
+        # Sans clé, OpenAlex refuse la pagination par curseur au-delà de la première page (HTTP 401 « API key
+        # required for cursor paging », vu le 2026-12-07 pendant le passage pilote) mais accepte page=2, 3…
+        # jusqu'aux 10 000 premiers résultats.
+        self._cursor_paging = "api_key" in auth
 
     def search(self, query: SearchQuery) -> ProviderResult:
         filter_ = build_filter(query, self._config.filters)
         hits: list[SourceHit] = []
         warnings: list[str] = []
         total: int | None = None
-        cursor = "*"
-        while cursor and len(hits) < query.max_results:
-            response = self._http.get(
-                f"{self._config.base_url}/works",
-                params={
-                    "filter": filter_,
-                    "select": _SELECT,
-                    "per-page": min(self._config.page_size, query.max_results - len(hits)),
-                    "cursor": cursor,
-                },
-            )
+        per_page = min(self._config.page_size, query.max_results)
+        cursor: str | None = "*"
+        page = 1
+        while len(hits) < query.max_results:
+            params: dict[str, str | int] = {"filter": filter_, "select": _SELECT}
+            if self._cursor_paging:
+                params |= {"per-page": min(per_page, query.max_results - len(hits)), "cursor": cursor or "*"}
+            else:
+                params |= {"per-page": per_page, "page": page}  # taille de page constante d'une page à l'autre
+            response = self._http.get(f"{self._config.base_url}/works", params=params)
             try:
                 payload = response.json()
                 meta, results = payload["meta"], payload["results"]
             except (ValueError, KeyError, TypeError) as exc:
                 raise ProviderError(f"Réponse OpenAlex inattendue : {exc}") from exc
             total = meta.get("count")
-            cursor = meta.get("next_cursor")
             for work in results:
                 hit, work_warnings = parse_work(work)
                 warnings.extend(work_warnings)
@@ -131,4 +134,12 @@ class OpenAlexProvider:
                     hits.append(hit)
             if not results:
                 break
+            if self._cursor_paging:
+                cursor = meta.get("next_cursor")
+                if not cursor:
+                    break
+            else:
+                page += 1
+                if total is not None and (page - 1) * per_page >= total:
+                    break
         return ProviderResult(hits=hits[: query.max_results], provider_query=filter_, total_available=total, warnings=warnings)

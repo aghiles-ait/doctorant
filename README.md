@@ -304,7 +304,7 @@ de tes données de recherche.
   ne cite qu'une page affichée (`fulltext status` donne la couverture). Facultatifs : les pages de l'état
   de l'art du papier lui-même et les annexes ; un texte de plus de 60 pages ou 120 000 caractères n'a pas
   à être lu en entier (avertissement de `review check`, à signaler dans les Limites).
-- Chaque publication est lue par l'agent `paper-reader` (`.claude/agents/paper-reader.md`), une à la fois,
+- Chaque publication est lue par l'agent `paper-reader` (`.claude/agents/paper-reader.md`), au plus 3 en parallèle,
   dans son propre contexte : la conversation du doctorant ne grossit pas à chaque lecture.
 - Recherches plafonnées signalées par `corpus check` (à compléter jusqu'à 300 résultats annoncés) ;
   une recherche contradictoire sans résultat ne compte pas.

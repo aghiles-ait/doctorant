@@ -30,10 +30,13 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
 - `.claude/agents/doctorant.md` : agent orchestrateur. `scientific-reviewer.md` : reviewer
   indépendant, en lecture seule ; seul auteur des revues (`critique submit`).
   `paper-reader.md` : lit une publication incluse et enregistre ses preuves, dans son propre contexte
-  (une à la fois : deux lecteurs en parallèle peuvent recevoir le même `EV-xxx`).
+  (au plus 3 en parallèle : le numéro `EV-xxx` est attribué dans la transaction d'enregistrement,
+  `ProjectRepository.add_evidence`, depuis le passage pilote du 2026-12-07 où deux lectures ont tourné en parallèle).
 - `.claude/skills/` : `scientific-watch`, `literature-review`, `gap-analysis`, `values-alignment`,
   `problem-formulation`, `solution-architect`, `scientific-critic` et `research-writer` : tous implémentés.
 - `config/` : sources académiques, politique de recherche, valeurs, scores.
+- OpenAlex sans clé (2026-12-07, passage pilote) : HTTP 401 « API key required for cursor paging » dès la 2e page ;
+  `OpenAlexProvider` pagine donc par `page=N` sans `OPENALEX_API_KEY`, par curseur avec. Budget anonyme partagé par IP.
 - `src/research_lab/` : `providers/` (arXiv, OpenAlex), `schemas/` (Pydantic), `validation/`,
   `storage/` (`database.py` : schéma et migrations ; `repositories.py` : accès et exports),
   `workflow/` (états, transitions et leurs préconditions sur `ProjectFacts` ; `approvals.py` :

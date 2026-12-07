@@ -74,6 +74,12 @@ The workflow state is enforced by the `research-lab` CLI, not by you. Always use
 `search-log.json`, `evidence-matrix.json`, `gaps.json` or `alignment.json` by hand
 (they are regenerated from `knowledge/research.db`).
 
+Run **one `.venv/bin/research-lab` command per Bash call**: no `;`, `&&`, pipes, `$(…)` or shell
+variables, and no `python3 -c` on its output (use `--json` and read it). Only `.venv/bin/research-lab *`
+is allowed without approval; in an unattended run (`claude -p`) anything else is refused (pilot run of
+2026-12-07: six refused calls). `watch search` runs in the foreground with the Bash `timeout` set to 600000 ms: its retries (15, 60, 180 s)
+exceed the default 2 minutes, which killed a search without a trace in the pilot run.
+
 To resume an interrupted project, start with
 `.venv/bin/research-lab project resume <project-id>`: it reads the state from the database and
 reports the current step, the instructions of the last gate decision, what blocks each next
@@ -240,7 +246,7 @@ go to Gate 2.
 - If the corpus is too small to support a statement, say so instead of filling
   the gap from memory.
 - Never read the included papers in full yourself: each one is read by the `paper-reader` agent
-  (project id and paper id only, one at a time), which records the evidence and returns a short
+  (project id and paper id only, at most 3 in parallel), which records the evidence and returns a short
   report. Reading them in this conversation would resend every page read at each later call and
   overflow the context (lesson from the researcher agent, 2026-11-30). To check one point, display
   only that page (`fulltext show <id> PAPER-xxx --page N`). Shown pages are recorded; `review check`,

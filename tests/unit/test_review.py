@@ -200,6 +200,16 @@ def test_cannot_exclude_paper_with_active_evidence(with_fulltext, settings):
         decide(with_fulltext, "PAPER-001", PaperStatus.EXCLUDED, "changement d'avis", "alice")
 
 
+def test_parallel_readers_get_distinct_evidence_ids(with_fulltext, settings):
+    """Deux `paper-reader` en parallèle calculent le même numéro provisoire : la base attribue le définitif."""
+    first = _evidence(with_fulltext, settings)
+    other = ProjectRepository(Database(settings.db_path), settings.projects_dir, "alpha")  # autre processus
+    stale = first.model_copy(update={"claim": "Même numéro calculé avant l'enregistrement du premier"})
+    stored = other.add_evidence(stale)
+    assert (first.evidence_id, stored.evidence_id) == ("EV-001", "EV-002")
+    assert [e.evidence_id for e in with_fulltext.load_evidence()] == ["EV-001", "EV-002"]
+
+
 # --- Texte intégral ------------------------------------------------------------------------
 
 
