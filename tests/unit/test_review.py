@@ -11,7 +11,7 @@ from conftest import make_pdf
 from research_lab.config import load_settings
 from research_lab.corpus import merge_hits
 from research_lab.fulltext import FulltextFetcher
-from research_lab.review import ReviewError, add_evidence, decide, fetch_fulltexts, withdraw_evidence
+from research_lab.review import ReviewError, add_evidence, decide, decide_many, fetch_fulltexts, withdraw_evidence
 from research_lab.schemas.evidence import EvidenceType, FulltextStatus
 from research_lab.schemas.paper import PaperMetadata, PaperStatus, Source, SourceHit
 from research_lab.schemas.search import SearchExecution, SearchQuery, SearchStatus
@@ -164,6 +164,34 @@ def test_screening_reason_cites_a_scope_section(repo, reason, message):
         decide(repo, "PAPER-001", PaperStatus.INCLUDED, reason, "alice")
     assert "§2 Périmètre" in str(refused.value) or "trop courte" in str(refused.value)  # sections de scope.md listées
     assert repo.get_paper("PAPER-001").status == PaperStatus.CANDIDATE
+
+
+def test_batch_screening_records_all_decisions_at_once(repo):
+    records = decide_many(repo, [
+        ("PAPER-001", PaperStatus.INCLUDED, "§2 — cadre de gouvernance décentralisée"),
+        ("PAPER-003", PaperStatus.EXCLUDED, "§2 — titre hors sujet, sans gouvernance"),
+    ], "alice")
+    assert [r.paper_id for r in records] == ["PAPER-001", "PAPER-003"]
+    statuses = {p.paper_id: p.status for p in repo.load_papers()}
+    assert statuses == {"PAPER-001": PaperStatus.INCLUDED, "PAPER-002": PaperStatus.CANDIDATE,
+                        "PAPER-003": PaperStatus.EXCLUDED}
+    assert len(repo.load_decisions()) == 2
+
+
+@pytest.mark.parametrize(("decisions", "message"), [
+    ([("PAPER-001", PaperStatus.INCLUDED, "§2 — cadre de gouvernance décentralisée"),
+      ("PAPER-003", PaperStatus.EXCLUDED, "hors sujet")], "PAPER-003"),
+    ([("PAPER-001", PaperStatus.INCLUDED, "§2 — cadre de gouvernance décentralisée"),
+      ("PAPER-999", PaperStatus.EXCLUDED, "§2 — titre hors sujet, sans gouvernance")], "PAPER-999"),
+    ([("PAPER-001", PaperStatus.INCLUDED, "§2 — cadre de gouvernance décentralisée"),
+      ("PAPER-001", PaperStatus.EXCLUDED, "§2 — titre hors sujet, sans gouvernance")], "deux fois"),
+    ([], "Aucune décision"),
+])
+def test_batch_screening_is_all_or_nothing(repo, decisions, message):
+    with pytest.raises(ReviewError, match=message):
+        decide_many(repo, decisions, "alice")
+    assert all(p.status == PaperStatus.CANDIDATE for p in repo.load_papers())
+    assert repo.load_decisions() == []
 
 
 def test_cannot_exclude_paper_with_active_evidence(with_fulltext, settings):

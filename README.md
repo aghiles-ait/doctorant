@@ -70,9 +70,11 @@ Les commandes acceptent `--json` pour une sortie exploitable par les Skills.
 ```bash
 $L project transition decentralized-ai-governance LITERATURE_REVIEW   # exige corpus check OK
 
-$L corpus list decentralized-ai-governance --status candidate
-$L corpus decide decentralized-ai-governance PAPER-001 --include --reason "…"
-$L corpus decide decentralized-ai-governance PAPER-004 --exclude --reason "…"
+$L corpus titles decentralized-ai-governance       # 1re passe : titres des candidates, une ligne chacune
+$L corpus decide-batch decentralized-ai-governance --exclude "PAPER-004 §2 — titre : …" --exclude "PAPER-009 §3 — titre : …"
+$L corpus abstracts decentralized-ai-governance    # 2e passe : 15 candidates suivantes avec leur résumé
+$L corpus decide-batch decentralized-ai-governance --include "PAPER-001 §2 — …" --exclude "PAPER-002 §2 — …"
+$L corpus decide decentralized-ai-governance PAPER-001 --include --reason "…"   # décision isolée
 
 $L fulltext fetch decentralized-ai-governance      # PDF en accès libre des publications incluses
 $L fulltext status decentralized-ai-governance

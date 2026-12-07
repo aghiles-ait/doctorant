@@ -57,8 +57,8 @@ dans `research/projects/<id>/drafts/`, transmis à la CLI qui les valide et les 
    ```
    Requête courte (2 ou 3 termes) : une recherche qui ne ramène **aucun résultat** ne compte pas comme
    recherche contradictoire (elle montre une requête trop étroite, pas l'absence de travaux) ; l'élargir.
-   Puis trier les nouvelles publications (`corpus list <id> --status candidate`, `corpus decide`, raison au format
-   `§N — justification`),
+   Puis trier les nouvelles publications en deux passes comme à l'état de l'art (`corpus titles <id>`, puis
+   `corpus abstracts <id>`, décisions par lot avec `corpus decide-batch`, raison au format `§N — justification`),
    récupérer leur texte (`fulltext fetch`), puis faire lire chaque nouvelle incluse par l'agent `paper-reader`
    (identifiants du projet et de la publication seulement, un à la fois ; lecture exigée par `gap check`
    comme à l'état de l'art, mêmes pages facultatives et même plafond), qui enregistre les preuves utiles,

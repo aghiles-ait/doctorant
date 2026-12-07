@@ -61,6 +61,10 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   les instantanés), seulement dans `fulltext status` et `fulltext show`. Mesuré sur les 67 textes du projet
   decentralized-ai-governance : 4,5 M de caractères de texte principal, 6 textes trop longs (1,4 M), pages
   d'état de l'art −2,4 % (découpage par page), reste 3,0 M à lire.
+  Tri en deux passes (même leçon, 100 candidats triés sur résumé = 7,1 M de tokens chez le researcher) :
+  `corpus titles` (toutes les candidates en un appel, ~44 000 car. pour les 305 du projet, contre ~520 000 avec
+  les résumés), puis `corpus abstracts` (lots de 15), décisions groupées par `corpus decide-batch`
+  (`review.decide_many`, tout ou rien, un seul export). Rejet sur titre seulement si clairement hors sujet.
 - `knowledge/papers/` : PDF et texte extrait page par page (`PAPER-xxx.pages.json`), partagés
   entre projets, non versionnés ; l'empreinte du texte est contrôlée à chaque lecture.
 - `knowledge/research.db` : **source de vérité**, partagée entre projets. Les identifiants

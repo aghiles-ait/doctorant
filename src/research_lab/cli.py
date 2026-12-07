@@ -34,7 +34,7 @@ from research_lab.providers import build_providers
 from research_lab.questions import QuestionError, add_question, check_questions, revise_question
 from research_lab.reading import check_reading, coverage, long_papers, outline, parse_page_range, select_pages
 from research_lab.resume import resume_report
-from research_lab.review import ReviewError, add_evidence, decide, fetch_fulltexts, withdraw_evidence
+from research_lab.review import ReviewError, add_evidence, decide, decide_many, fetch_fulltexts, withdraw_evidence
 from research_lab.schemas.evidence import EvidenceType, FulltextStatus
 from research_lab.schemas.paper import PaperStatus, Source
 from research_lab.schemas.critique import ResponseAction, ResponseDraft, ReviewDraft
@@ -399,6 +399,94 @@ def corpus_decide(
         _fail(str(exc))
     remaining = sum(p.status == PaperStatus.CANDIDATE for p in repo.load_papers())
     typer.echo(f"{paper_id} : {decision} ({remaining} publications restent à trier)")
+
+
+# Tri en deux passes (leçon de l'agent researcher d'iexec-openclaw, 2026-11-30 : 100 candidats triés
+# sur résumé = 7,1 M tokens, parce que chaque appel renvoie toute la conversation) : les titres de
+# tous les candidats en un appel, puis les résumés des seuls gardés, par lots.
+ABSTRACT_BATCH = 15
+MAX_ABSTRACT_CHARS = 3000
+
+
+@corpus_app.command("titles")
+def corpus_titles(project_id: ProjectId) -> None:
+    """Titres des publications candidates, une ligne chacune, sans résumé (première passe du tri)."""
+    _, repo = _context(project_id)
+    _require_project(repo)
+    candidates = [p for p in repo.load_papers() if p.status == PaperStatus.CANDIDATE]
+    for p in candidates:
+        year = p.published.year if p.published else "????"
+        venue = f"  [{p.venue[:50]}]" if p.venue else ""
+        typer.echo(f"{p.paper_id}  {year}  {p.work_type or '?'}  {p.title}{venue}")
+    typer.echo(
+        f"{len(candidates)} candidates. Exclure sur le titre seulement ce qui est clairement hors périmètre "
+        f"(corpus decide-batch) ; dans le doute, garder : la suite se lit avec corpus abstracts."
+    )
+
+
+@corpus_app.command("abstracts")
+def corpus_abstracts(
+    project_id: ProjectId,
+    paper_ids: Annotated[list[str] | None, typer.Argument(help="Publications à afficher (défaut : les candidates suivantes)")] = None,
+    limit: Annotated[int, typer.Option(min=1, max=30, help="Nombre de candidates par lot")] = ABSTRACT_BATCH,
+) -> None:
+    """Titre et résumé d'un lot de candidates (deuxième passe du tri)."""
+    _, repo = _context(project_id)
+    _require_project(repo)
+    papers = repo.load_papers()
+    candidates = [p for p in papers if p.status == PaperStatus.CANDIDATE]
+    if paper_ids:
+        by_id = {p.paper_id: p for p in papers}
+        if missing := [pid for pid in paper_ids if pid not in by_id]:
+            _fail(f"Absentes du corpus de {project_id} : {', '.join(missing)}")
+        batch = [by_id[pid] for pid in paper_ids]
+    else:
+        batch = candidates[:limit]
+    for p in batch:
+        year = p.published.year if p.published else "????"
+        venue = f" — {p.venue}" if p.venue else ""
+        abstract = (p.abstract or "(pas de résumé)").strip()
+        if len(abstract) > MAX_ABSTRACT_CHARS:
+            abstract = abstract[:MAX_ABSTRACT_CHARS] + " […]"
+        typer.echo(f"=== {p.paper_id} ({p.status}) — {year} — {p.work_type or '?'}{venue}\n{p.title}\n{abstract}\n")
+    rest = len([p for p in candidates if p not in batch])
+    typer.echo(f"{len(batch)} affichées, {rest} autres candidates à trier.")
+
+
+@corpus_app.command("decide-batch")
+def corpus_decide_batch(
+    project_id: ProjectId,
+    include: Annotated[
+        list[str] | None,
+        typer.Option("--include", help="« PAPER-xxx §N — justification » (répétable)"),
+    ] = None,
+    exclude: Annotated[
+        list[str] | None,
+        typer.Option("--exclude", help="« PAPER-xxx §N — justification » (répétable)"),
+    ] = None,
+) -> None:
+    """Plusieurs décisions de tri en un appel ; rien n'est enregistré si l'une est refusée."""
+    _, repo = _context(project_id)
+    _require_project(repo)
+
+    def split(item: str, status: PaperStatus) -> tuple[str, PaperStatus, str]:
+        paper_id, _, reason = item.strip().partition(" ")
+        if not reason.strip():
+            _fail(f"« {item} » : attendu « PAPER-xxx §N — justification » (aucune décision enregistrée)")
+        return paper_id, status, reason.strip()
+
+    decisions = [split(i, PaperStatus.INCLUDED) for i in include or []]
+    decisions += [split(i, PaperStatus.EXCLUDED) for i in exclude or []]
+    try:
+        records = decide_many(repo, decisions, actor=getpass.getuser())
+    except ReviewError as exc:
+        _fail(f"{exc} (aucune décision enregistrée)")
+    included = sum(r.decision == PaperStatus.INCLUDED for r in records)
+    remaining = sum(p.status == PaperStatus.CANDIDATE for p in repo.load_papers())
+    typer.echo(
+        f"{len(records)} décisions : {included} incluses, {len(records) - included} exclues "
+        f"({remaining} publications restent à trier)"
+    )
 
 
 @corpus_app.command("show")

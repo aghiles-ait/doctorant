@@ -23,12 +23,27 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
    `.venv/bin/research-lab project transition <id> LITERATURE_REVIEW`
    Refusé si `corpus check` n'est pas `OK` : le signaler, ne pas forcer.
 
-2. **Trier chaque candidat** à partir du titre et du résumé (`corpus show <id> PAPER-xxx`), au regard
-   des critères de `scope.md` uniquement — pas des valeurs de `research-values.yaml` :
+2. **Trier en deux passes**, au regard des critères de `scope.md` uniquement — pas des valeurs de
+   `research-values.yaml`. Ne pas trier candidat par candidat avec `corpus show` : chaque appel renvoie
+   toute la conversation, et 100 candidats triés sur résumé ont coûté 7,1 M de tokens à l'agent researcher
+   d'iexec-openclaw (2026-11-30).
+   - **Titres** : `.venv/bin/research-lab corpus titles <id>` affiche toutes les candidates, une ligne
+     chacune (type de publication et revue compris). Exclure **seulement ce qui est clairement hors
+     périmètre** au vu du titre ; dans le doute, garder. Pas de tri par mots-clés : sur le researcher, un
+     plafond par mots-clés écartait 4 des 10 papiers finalement retenus.
+   - **Résumés** : `corpus abstracts <id>` affiche les 15 candidates suivantes avec leur résumé ; décider
+     chacune, puis relancer jusqu'à ce qu'il n'en reste aucune.
+   - **Une commande par lot**, pas une par publication ; rien n'est enregistré si une décision est refusée :
    ```
-   .venv/bin/research-lab corpus decide <id> PAPER-xxx --include --reason "§2 — gouvernance d'agents IA par une DAO"
-   .venv/bin/research-lab corpus decide <id> PAPER-xxx --exclude --reason "§2 — gouvernance d'entreprise, sans mécanisme décentralisé"
+   .venv/bin/research-lab corpus decide-batch <id> \
+      --exclude "PAPER-012 §3 — titre : régulation financière, sans mécanisme technique" \
+      --exclude "PAPER-030 §2 — titre : chimie des matériaux, hors informatique"
+   .venv/bin/research-lab corpus decide-batch <id> \
+      --include "PAPER-041 §2 — gouvernance d'agents IA par une DAO" \
+      --exclude "PAPER-044 §2 — gouvernance d'entreprise, sans mécanisme décentralisé"
    ```
+   Une exclusion sur le seul titre commence sa justification par « titre : ». `corpus decide <id> PAPER-xxx
+   --include|--exclude --reason "…"` reste possible pour une décision isolée (révision, exclusion après lecture).
    La raison suit le format `§N — justification` (refusé sinon) : `N` est la section numérotée de `scope.md`
    qui fonde la décision, la justification dit en quoi la publication relève ou non de ce critère. Ne pas répéter
    « inclus » ou « exclu » : la décision le dit déjà. En cas de doute, inclure : l'exclusion se justifie, l'inclusion se vérifie à la lecture.
@@ -109,6 +124,7 @@ nombre de preuves par type, résultat de `review check`, principales limites.
 
 | Situation | Comportement |
 |---|---|
+| Plus de 300 candidates | Normal : la passe sur les titres en écarte une partie en un seul appel ; ne pas exclure par mots-clés ni sur un critère de coût. |
 | `corpus check` n'est pas `OK` | Ne pas entrer dans l'état de l'art ; renvoyer `NEEDS_MORE_RESEARCH` ou `BLOCKED` à l'agent. |
 | Trop peu de publications incluses pour répondre à la question | Le dire dans les Limites ; statut `NEEDS_MORE_RESEARCH`. Ne pas combler par des connaissances hors corpus. |
 | Texte intégral indisponible pour la plupart des publications | Travailler sur les résumés, le signaler dans la Méthode et les Limites. |

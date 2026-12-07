@@ -616,17 +616,22 @@ class ProjectRepository:
         return next((p for p in self.load_papers() if p.paper_id == paper_id), None)
 
     def record_decision(self, decision: ScreeningDecision) -> None:
+        self.record_decisions([decision])
+
+    def record_decisions(self, decisions: list[ScreeningDecision]) -> None:
+        """Enregistre des décisions de tri en une transaction et un seul export."""
         with self.db.transaction() as conn:
-            conn.execute(
-                "INSERT INTO screening_decisions (project_id, paper_id, decision, reason, actor, at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (self.project_id, decision.paper_id, decision.decision, decision.reason, decision.actor,
-                 decision.at.isoformat()),
-            )
-            conn.execute(
-                "UPDATE project_papers SET status = ? WHERE project_id = ? AND paper_id = ?",
-                (decision.decision, self.project_id, decision.paper_id),
-            )
+            for decision in decisions:
+                conn.execute(
+                    "INSERT INTO screening_decisions (project_id, paper_id, decision, reason, actor, at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (self.project_id, decision.paper_id, decision.decision, decision.reason, decision.actor,
+                     decision.at.isoformat()),
+                )
+                conn.execute(
+                    "UPDATE project_papers SET status = ? WHERE project_id = ? AND paper_id = ?",
+                    (decision.decision, self.project_id, decision.paper_id),
+                )
         self.export()
 
     def load_decisions(self) -> list[ScreeningDecision]:

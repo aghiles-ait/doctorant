@@ -44,12 +44,9 @@ def _project_paper(repo: ProjectRepository, paper_id: str) -> Paper:
 # --- Tri ------------------------------------------------------------------------------
 
 
-def decide(repo: ProjectRepository, paper_id: str, decision: PaperStatus, reason: str, actor: str) -> ScreeningDecision:
-    """Inclut ou exclut une publication ; une décision peut être révisée, l'historique est conservé.
-
-    La raison cite la section de scope.md qui fonde la décision : « §2 — … ».
-    """
-    _require_state(repo, *_EVIDENCE_STATES)
+def _check_decision(
+    repo: ProjectRepository, paper_id: str, decision: PaperStatus, reason: str, actor: str, scope: str
+) -> ScreeningDecision:
     paper = _project_paper(repo, paper_id)
     if repo.load_project().state == ResearchState.GAP_ANALYSIS and paper.status != PaperStatus.CANDIDATE:
         raise ReviewError(
@@ -60,14 +57,46 @@ def decide(repo: ProjectRepository, paper_id: str, decision: PaperStatus, reason
         active = [e.evidence_id for e in repo.load_evidence() if e.paper_id == paper_id and e.active]
         if active:
             raise ReviewError(f"{paper_id} a des preuves actives ({', '.join(active)}) : les retirer avant de l'exclure")
-    scope = repo.scope_file.read_text(encoding="utf-8") if repo.scope_file.exists() else ""
     if error := reason_error(reason, scope_sections(scope)):
-        raise ReviewError(f"Raison du tri refusée : {error}")
-    record = ScreeningDecision(
+        raise ReviewError(f"Raison du tri refusée ({paper_id}) : {error}")
+    return ScreeningDecision(
         project_id=repo.project_id, paper_id=paper_id, decision=decision, reason=reason.strip(), actor=actor, at=now()
     )
+
+
+def _scope_text(repo: ProjectRepository) -> str:
+    return repo.scope_file.read_text(encoding="utf-8") if repo.scope_file.exists() else ""
+
+
+def decide(repo: ProjectRepository, paper_id: str, decision: PaperStatus, reason: str, actor: str) -> ScreeningDecision:
+    """Inclut ou exclut une publication ; une décision peut être révisée, l'historique est conservé.
+
+    La raison cite la section de scope.md qui fonde la décision : « §2 — … ».
+    """
+    _require_state(repo, *_EVIDENCE_STATES)
+    record = _check_decision(repo, paper_id, decision, reason, actor, _scope_text(repo))
     repo.record_decision(record)
     return record
+
+
+def decide_many(
+    repo: ProjectRepository, decisions: list[tuple[str, PaperStatus, str]], actor: str
+) -> list[ScreeningDecision]:
+    """Plusieurs décisions de tri en un appel : toutes sont vérifiées avant d'en enregistrer une seule.
+
+    Chaque appel au modèle renvoie toute la conversation : trier 300 candidats un par un coûte
+    300 envois du contexte (leçon de l'agent researcher d'iexec-openclaw, 2026-11-30).
+    """
+    _require_state(repo, *_EVIDENCE_STATES)
+    if not decisions:
+        raise ReviewError("Aucune décision")
+    ids = [paper_id for paper_id, _, _ in decisions]
+    if duplicates := sorted({i for i in ids if ids.count(i) > 1}):
+        raise ReviewError(f"Publication décidée deux fois dans le même appel : {', '.join(duplicates)}")
+    scope = _scope_text(repo)
+    records = [_check_decision(repo, pid, decision, reason, actor, scope) for pid, decision, reason in decisions]
+    repo.record_decisions(records)
+    return records
 
 
 # --- Texte intégral --------------------------------------------------------------------

@@ -149,11 +149,22 @@ def test_literature_review_flow(project_ready, apis, lab_root):
 
     papers = {p["arxiv_id"] or p["openalex_id"]: p["paper_id"] for p in json.loads(invoke("corpus", "list", PROJECT, "--json").output)}
     dam = papers["2504.15676"]
-    for paper_id in papers.values():
-        flag = "--include" if paper_id == dam else "--exclude"
-        result = invoke("corpus", "decide", PROJECT, paper_id, flag, "--reason", "§2 — relève du périmètre de scope.md")
-        assert result.exit_code == 0, result.output
-    assert "0 publications restent à trier" in result.output
+    # Tri en deux passes : titres de toutes les candidates, exclusions par lot, puis résumés des gardées.
+    titles = invoke("corpus", "titles", PROJECT)
+    assert titles.exit_code == 0 and f"{len(papers)} candidates" in titles.output
+    others = [pid for pid in papers.values() if pid != dam]
+    assert all(pid in titles.output for pid in papers.values())
+    bad = invoke("corpus", "decide-batch", PROJECT, "--exclude", f"{others[0]} §2 — hors périmètre de scope.md",
+                 "--exclude", f"{others[1]} hors sujet")
+    assert bad.exit_code == 1 and "aucune décision enregistrée" in bad.output
+    assert f"{len(papers)} candidates" in invoke("corpus", "titles", PROJECT).output
+    batch = invoke("corpus", "decide-batch", PROJECT,
+                   *[arg for pid in others for arg in ("--exclude", f"{pid} §2 — titre hors périmètre de scope.md")])
+    assert batch.exit_code == 0 and f"{len(others)} décisions" in batch.output, batch.output
+    abstracts = invoke("corpus", "abstracts", PROJECT)
+    assert dam in abstracts.output and "1 affichées, 0 autres candidates" in abstracts.output
+    result = invoke("corpus", "decide", PROJECT, dam, "--include", "--reason", "§2 — relève du périmètre de scope.md")
+    assert result.exit_code == 0 and "0 publications restent à trier" in result.output
 
     page = "Decentralized Autonomous Machines extend autonomy into the physical world, enabling trustless systems."
     respx.get("https://export.arxiv.org/pdf/2504.15676").mock(
