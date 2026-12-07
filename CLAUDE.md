@@ -29,6 +29,8 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
 
 - `.claude/agents/doctorant.md` : agent orchestrateur. `scientific-reviewer.md` : reviewer
   indépendant, en lecture seule ; seul auteur des revues (`critique submit`).
+  `paper-reader.md` : lit une publication incluse et enregistre ses preuves, dans son propre contexte
+  (une à la fois : deux lecteurs en parallèle peuvent recevoir le même `EV-xxx`).
 - `.claude/skills/` : `scientific-watch`, `literature-review`, `gap-analysis`, `values-alignment`,
   `problem-formulation`, `solution-architect`, `scientific-critic` et `research-writer` : tous implémentés.
 - `config/` : sources académiques, politique de recherche, valeurs, scores.
@@ -51,6 +53,14 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   exige que la page l'ait été. Leçons de l'agent researcher d'iexec-openclaw (2026-11-23/24), comme les
   relances longues (`retry.delays_seconds`), les filtres de sources (`categories`, `filters`), les
   recherches plafonnées (`max_examinable_results`) et les recherches contradictoires vides qui ne comptent pas.
+  Leçons du 2026-11-30 (coût : chaque appel renvoie toute la conversation, le researcher a épuisé son quota à la
+  8e lecture sur 10) : chaque publication est lue par `paper-reader`, jamais dans la conversation du doctorant ;
+  les pages entièrement occupées par l'état de l'art du papier sont facultatives (`related_work_pages`) ; au-delà
+  de `MAX_FULL_READING_PAGES` (60) ou `MAX_FULL_READING_CHARS` (120 000), lecture complète non exigée
+  (`too_long`, avertissement `long_papers`). Ces deux informations ne sont pas dans les exports (format figé par
+  les instantanés), seulement dans `fulltext status` et `fulltext show`. Mesuré sur les 67 textes du projet
+  decentralized-ai-governance : 4,5 M de caractères de texte principal, 6 textes trop longs (1,4 M), pages
+  d'état de l'art −2,4 % (découpage par page), reste 3,0 M à lire.
 - `knowledge/papers/` : PDF et texte extrait page par page (`PAPER-xxx.pages.json`), partagés
   entre projets, non versionnés ; l'empreinte du texte est contrôlée à chaque lecture.
 - `knowledge/research.db` : **source de vérité**, partagée entre projets. Les identifiants

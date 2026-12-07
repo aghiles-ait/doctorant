@@ -232,10 +232,14 @@ go to Gate 2.
   or report it as "found outside the corpus, not verified".
 - If the corpus is too small to support a statement, say so instead of filling
   the gap from memory.
-- Read every included paper's main text in full with `fulltext show <id> PAPER-xxx --pages N-M`
-  (outline first, without `--pages`). Shown pages are recorded; `review check`, `gap check` and the
-  transition to `GAP_ANALYSIS` refuse an included paper whose main text (up to the references) was not
-  entirely shown, and `evidence add --page N` refuses a page never shown. Never read
-  `knowledge/papers/*.pages.json` directly. Never write "read in full" for a paper `fulltext status`
-  does not report as fully read.
+- Never read the included papers in full yourself: each one is read by the `paper-reader` agent
+  (project id and paper id only, one at a time), which records the evidence and returns a short
+  report. Reading them in this conversation would resend every page read at each later call and
+  overflow the context (lesson from the researcher agent, 2026-11-30). To check one point, display
+  only that page (`fulltext show <id> PAPER-xxx --page N`). Shown pages are recorded; `review check`,
+  `gap check` and the transition to `GAP_ANALYSIS` refuse an included paper whose main text (up to the
+  references, except the pages of its own related-work section) was not entirely shown, unless the
+  text is too long (more than 60 pages or 120,000 characters), which is then cited from its abstract
+  or the pages read and reported in the limitations. Never read `knowledge/papers/*.pages.json`
+  directly. Never write "read in full" for a paper `fulltext status` does not report as fully read.
 - Keep queries short (2-3 terms): a contradictory search that returns nothing does not count.

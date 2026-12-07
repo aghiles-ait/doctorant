@@ -1,7 +1,7 @@
 ---
 name: literature-review
 description: État de l'art traçable. Trie le corpus selon scope.md, récupère le texte intégral des publications incluses, enregistre des preuves vérifiées (EV-xxx) et rédige literature-review.md dont chaque affirmation cite ses preuves. À utiliser quand un projet a terminé sa recherche bibliographique (corpus check OK) et doit passer à l'état de l'art.
-allowed-tools: Read, Write(research/projects/*/literature-review.md), Edit(research/projects/*/literature-review.md), Bash(.venv/bin/research-lab *)
+allowed-tools: Read, Write(research/projects/*/literature-review.md), Edit(research/projects/*/literature-review.md), Bash(.venv/bin/research-lab *), Agent
 ---
 
 # literature-review — contrat v1.0
@@ -38,39 +38,45 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
    `.venv/bin/research-lab fulltext fetch <id>` puis `fulltext status <id>`.
    `unavailable` / `failed` : la publication reste utilisable, mais seulement par son résumé.
 
-4. **Lire en entier et extraire les preuves.** Pour chaque publication incluse dont le texte est disponible :
-   - plan du texte : `.venv/bin/research-lab fulltext show <id> PAPER-xxx` (pages, taille, lues ou non,
-     début des références) ;
-   - lire **tout le texte principal**, dans l'ordre, par plages : `fulltext show <id> PAPER-xxx --pages N-M`.
-     Chaque appel affiche au plus 15 000 caractères ; s'il s'arrête avant la fin de la plage, il indique la
-     commande pour la suite. Les pages affichées sont enregistrées : `review check` et la transition vers
-     `GAP_ANALYSIS` refusent une publication dont une page du texte principal (jusqu'au début des
-     références) n'a jamais été affichée. Les annexes et la bibliographie sont facultatives ;
-   - ne lis jamais `knowledge/papers/*.pages.json` directement (ni Read, ni grep) : une page lue ainsi
-     n'est pas enregistrée, et `evidence add --page N` refuse une page jamais affichée par `fulltext show` ;
-   - pour chaque apport utile à la question de recherche, enregistrer une preuve :
+4. **Faire lire chaque publication par un sous-agent `paper-reader`.** Pour chaque publication incluse dont
+   le texte est disponible et pas encore lu (`fulltext status <id>`), lance l'agent `paper-reader` avec
+   **seulement** l'identifiant du projet et celui de la publication. Il lit le texte principal, enregistre
+   les preuves (`evidence add`) et ne te rend qu'un compte rendu court.
+   - **Pourquoi** : chaque appel au modèle renvoie toute la conversation. Lire soi-même 60 textes (3 millions
+     de caractères sur le projet `decentralized-ai-governance`) rend chaque lecture plus chère que la
+     précédente, dépasse la fenêtre de contexte, et la compaction efface justement ce qui a été lu (leçon
+     de l'agent researcher d'iexec-openclaw, 2026-11-30).
+   - **Un à la fois** : deux lecteurs en parallèle peuvent recevoir le même numéro `EV-xxx`.
+   - Si tu ne peux pas lancer de sous-agent (tu es toi-même un sous-agent), arrête-toi et demande à ton
+     appelant de lancer `paper-reader` pour chaque publication listée, une à la fois, puis de te relancer.
+   - Ne relis pas toi-même les textes en entier. Pour vérifier un point précis, affiche seulement la page
+     concernée (`fulltext show <id> PAPER-xxx --page N`).
+   - Ce que le code exige (`review check` et la transition vers `GAP_ANALYSIS`) : chaque page du texte
+     principal, jusqu'au début des références, affichée au moins une fois. Sont facultatives les pages
+     entièrement occupées par l'état de l'art du papier (related work, prior work, literature review,
+     state of the art), les références et les annexes. Un texte **trop long** (plus de 60 pages ou de
+     120 000 caractères à lire) n'a pas à être lu en entier : il se cite sur son résumé ou sur les pages
+     lues, et `review check` le signale en avertissement, à reprendre dans les Limites.
+   - Publications sans texte intégral (`unavailable` / `failed`) : preuves tirées du résumé, sans `--page` :
      ```
-     .venv/bin/research-lab evidence add <id> --paper PAPER-xxx --page N --type <type> \
-        --claim "<affirmation reformulée>" --quote "<extrait exact recopié du texte>"
+     .venv/bin/research-lab evidence add <id> --paper PAPER-xxx --type <type> \
+        --claim "<affirmation reformulée>" --quote "<extrait exact du résumé>"
      ```
-     Sans `--page`, l'extrait est cherché dans le résumé (publications sans texte intégral).
-   - types : `empirical_result` (mesuré, observé), `theoretical_result` (prouvé), `method`, `definition`,
-     `position` (affirmé sans démonstration), `limitation` (reconnue par les auteurs) ;
-   - l'extrait est une phrase complète d'au moins 20 lettres, recopiée telle qu'elle apparaît ;
-   - la `claim` ne dit rien de plus que l'extrait : pas de généralisation au-delà de ce que le texte établit.
-
-   Si une preuve est refusée : relire la page indiquée et recopier l'extrait exact. Si la CLI indique
-   qu'il figure sur une autre page, corriger `--page`. Une preuve erronée déjà enregistrée se retire :
-   `evidence withdraw <id> EV-xxx --reason "<raison>"`.
+     L'extrait est une phrase complète d'au moins 20 lettres ; la `claim` ne dit rien de plus que l'extrait.
+   - Si un lecteur recommande d'exclure une publication, décide toi-même au regard de `scope.md` : retirer
+     ses preuves (`evidence withdraw <id> EV-xxx --reason "…"`) puis `corpus decide … --exclude --reason "§N — …"`.
 
 5. **Rédiger `research/projects/<id>/literature-review.md`** :
    - **Méthode** (Q5) : bases interrogées, requêtes et dates (`search-log <id>`), critères de tri,
      nombre de publications trouvées / incluses / exclues, couverture du texte intégral **telle que la
      calcule `fulltext status <id>`** (ne jamais écrire « lu en texte intégral » pour un texte non lu en entier) ;
+   Travaille à partir des preuves enregistrées (`evidence list <id>`, `--paper PAPER-xxx`) et des comptes
+   rendus des lecteurs, pas de mémoire.
    - **Synthèse thématique** : approches, résultats, débats ; chaque affirmation substantielle se termine
      par ses références, par exemple `[PAPER-012, EV-031]` ;
    - **Résultats contradictoires et approches concurrentes** : explicitement, avec leurs preuves ;
-   - **Limites** : taille du corpus, sources non couvertes, publications lues sur résumé seulement.
+   - **Limites** : taille du corpus, sources non couvertes, publications lues sur résumé seulement,
+     textes trop longs lus en partie.
    Distinguer les faits (preuves `empirical_result` / `theoretical_result`), les positions des auteurs
    (`position`) et tes propres interprétations, signalées comme telles.
 
@@ -108,4 +114,5 @@ nombre de preuves par type, résultat de `review check`, principales limites.
 | Texte intégral indisponible pour la plupart des publications | Travailler sur les résumés, le signaler dans la Méthode et les Limites. |
 | Preuve refusée de façon répétée | Ne pas reformuler l'extrait pour « passer » : choisir un autre passage ou renoncer à l'affirmation. |
 | `FulltextTampered` (texte modifié) | `BLOCKED` : s'arrêter et le signaler. |
-| `review check` : « pages du texte principal jamais affichées » | Lire les pages indiquées (`fulltext show … --pages N-M`). Si la publication ne mérite pas une lecture complète, c'est qu'elle n'est pas à inclure : retirer ses preuves et l'exclure avec une raison. |
+| `review check` : « pages du texte principal jamais affichées » | Relancer `paper-reader` sur la publication (il reprend aux pages non lues). Ne pas exclure une publication pour éviter de la lire : le coût d'une lecture n'est pas un critère d'exclusion. |
+| Avertissement « texte trop long » | Normal : le citer sur son résumé ou sur les pages lues, et le dire dans les Limites. |

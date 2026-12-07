@@ -32,7 +32,7 @@ from research_lab.schemas.gap import AlignmentDraft, GapDraft
 from research_lab.proposal import ProposalError, check_proposal_file, write_references
 from research_lab.providers import build_providers
 from research_lab.questions import QuestionError, add_question, check_questions, revise_question
-from research_lab.reading import check_reading, coverage, outline, parse_page_range, select_pages
+from research_lab.reading import check_reading, coverage, long_papers, outline, parse_page_range, select_pages
 from research_lab.resume import resume_report
 from research_lab.review import ReviewError, add_evidence, decide, fetch_fulltexts, withdraw_evidence
 from research_lab.schemas.evidence import EvidenceType, FulltextStatus
@@ -475,7 +475,7 @@ def fulltext_status(project_id: ProjectId, as_json: JsonFlag = False) -> None:
             "status": record.status if record else "not_attempted",
             "pages": record.page_count if record else None,
             "error": record.error if record else None,
-            "reading": reading.as_dict() if reading else None,
+            "reading": reading.as_dict(detailed=True) if reading else None,
             "reading_summary": reading.summary() if reading else None,
             "title": p.title,
         })
@@ -487,7 +487,9 @@ def fulltext_status(project_id: ProjectId, as_json: JsonFlag = False) -> None:
         typer.echo(f"{r['paper_id']}  {r['status']:<13}  {r['title'][:60]:<60}  {detail[:120]}")
     complete = sum(1 for r in rows if r["reading"] and r["reading"]["complete"])
     available = sum(1 for r in rows if r["reading"])
-    typer.echo(f"{complete}/{available} textes intégraux disponibles lus en entier (texte principal)")
+    too_long = sum(1 for r in rows if r["reading"] and r["reading"]["too_long"] and not r["reading"]["complete"])
+    typer.echo(f"{complete}/{available} textes intégraux disponibles lus en entier (texte principal)"
+               + (f" ; {too_long} trop long(s), lecture complète non exigée" if too_long else ""))
 
 
 @fulltext_app.command("show")
@@ -524,7 +526,7 @@ def fulltext_show(
         typer.echo(f"{paper_id} : {len(text_pages)} pages ; {summary}")
         for r in rows:
             mark = "lue" if r["read"] else "   "
-            refs = " [réf.]" if r["references"] else ""
+            refs = " [réf.]" if r["references"] else " [état de l'art, facultatif]" if r["optional"] else ""
             typer.echo(f"  p.{r['page']:<4} {r['chars']:>6} car.  {mark}{refs}  {r['first_line']}")
         typer.echo(f"Lire : fulltext show {project_id} {paper_id} --pages N-M "
                    f"(au plus {settings.sources.fulltext.max_show_chars} caractères par appel)")
@@ -627,6 +629,7 @@ def review_check(project_id: ProjectId, as_json: JsonFlag = False) -> None:
         _fail(str(exc))
     if settings.policy.require_full_reading:
         result.errors.extend(check_reading(coverages.values(), project_id))
+        result.warnings.extend(long_papers(coverages.values()))
     if as_json:
         _print_json({"errors": result.errors, "warnings": result.warnings,
                      "fully_read": sorted(pid for pid, c in coverages.items() if c.complete),

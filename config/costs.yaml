@@ -10,7 +10,7 @@ transcripts_dir: ""
 
 # Seuls les agents de recherche sont attribués à un projet ; les autres sessions (développement du
 # laboratoire) sont comptées à part, sans projet.
-research_agents: [doctorant, scientific-reviewer]
+research_agents: [doctorant, scientific-reviewer, paper-reader]
 
 # Prix API en dollars par million de jetons (tarifs Anthropic au 2026-10-06, référence claude-api).
 # Écriture en cache : 1,25 × le prix d'entrée (5 min), 2 × (1 h). Avec un abonnement Claude, le coût

@@ -59,9 +59,10 @@ dans `research/projects/<id>/drafts/`, transmis à la CLI qui les valide et les 
    recherche contradictoire (elle montre une requête trop étroite, pas l'absence de travaux) ; l'élargir.
    Puis trier les nouvelles publications (`corpus list <id> --status candidate`, `corpus decide`, raison au format
    `§N — justification`),
-   récupérer leur texte (`fulltext fetch`), le lire en entier (`fulltext show … --pages N-M`, exigé par
-   `gap check` comme à l'état de l'art) et enregistrer les preuves utiles (`evidence add`),
-   **en particulier celles qui contredisent le gap**.
+   récupérer leur texte (`fulltext fetch`), puis faire lire chaque nouvelle incluse par l'agent `paper-reader`
+   (identifiants du projet et de la publication seulement, un à la fois ; lecture exigée par `gap check`
+   comme à l'état de l'art, mêmes pages facultatives et même plafond), qui enregistre les preuves utiles,
+   **en particulier celles qui contredisent le gap** : le lui rappeler en citant le gap concerné.
 
 4. **Réviser le gap** à la lumière de cette recherche : modifier le brouillon (repartir de
    `gap show <id> GAP-xxx`), puis

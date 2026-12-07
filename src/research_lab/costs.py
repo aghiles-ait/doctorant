@@ -3,7 +3,7 @@
 Claude Code écrit une transcription par session et par sous-agent (JSON Lines), avec la consommation de jetons de
 chaque réponse du modèle. `sync` les relit et enregistre chaque réponse une seule fois dans la base : les
 transcriptions sont effacées après quelques semaines, la base les conserve. Une réponse est attribuée à un projet
-seulement si elle vient d'un agent de recherche (doctorant, scientific-reviewer) dont les commandes
+seulement si elle vient d'un agent de recherche (doctorant, scientific-reviewer, paper-reader) dont les commandes
 `research-lab` désignent ce projet ; le reste (développement du laboratoire) est compté sans projet.
 
 Le coût est calculé avec les prix de config/costs.yaml : avec un abonnement, c'est un équivalent API.

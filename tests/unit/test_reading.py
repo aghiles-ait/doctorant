@@ -9,11 +9,16 @@ from test_review import _evidence, fetched, fetcher, included, repo, settings, w
 from research_lab.corpus import CorpusStatus, capped_searches, check_corpus
 from research_lab.gaps import GapError, add_gap, revise_gap
 from research_lab.reading import (
+    MAX_FULL_READING_CHARS,
+    MAX_FULL_READING_PAGES,
     check_reading,
     coverage,
     format_ranges,
+    long_papers,
+    outline,
     parse_page_range,
     references_start,
+    related_work_pages,
     select_pages,
 )
 from research_lab.review import ReviewError
@@ -45,6 +50,37 @@ def test_coverage_requires_main_text_up_to_references():
     assert coverage("PAPER-001", pages, {1, 2, 3, 4}).complete  # annexes facultatives
     errors = check_reading([c], "p")
     assert errors and "--pages 3-4" in errors[0]
+
+
+def test_related_work_pages_are_optional():
+    # La page où commence l'état de l'art (2) et celle où commence la section suivante (4) restent à lire.
+    pages = ["Title\n1 Introduction\nWe study.", "Intro end.\n2 Related Work\nA did X.", "B did Y. C did Z.",
+             "D did W.\n3 Method\nOurs.", "Results.", "References\n[1] A."]
+    c = coverage("PAPER-001", pages, {1, 2, 4, 5})
+    assert (c.optional, c.required, c.complete) == ({3}, [1, 2, 4, 5, 6], False)  # la page 6 porte les références
+    assert coverage("PAPER-001", pages, {1, 2, 4, 5, 6}).complete
+    assert "état de l'art du papier, facultatif : 3" in c.summary()
+    assert [r["optional"] for r in outline(pages, set())] == [False, False, True, False, False, False]
+
+
+def test_related_work_variants_and_safe_defaults():
+    ieee = ["I. INTRODUCTION\nx", "II. BACKGROUND AND RELATED WORK\ny", "z", "z", "III. DESIGN\nw", "REFERENCES"]
+    assert related_work_pages(ieee, 5) == {3, 4}
+    # Sans section numérotée suivante, rien n'est facultatif : mieux vaut lire trop que perdre du texte.
+    assert related_work_pages(["1 Intro\nx", "2 Related Work\ny", "z", "w"], 4) == set()
+    # Un titre qui ne parle pas d'état de l'art ne retire rien.
+    assert related_work_pages(["1 Intro\nx", "2 Background\ny", "z", "3 Method\nw"], 4) == set()
+
+
+def test_too_long_papers_are_not_required_but_reported():
+    long = coverage("PAPER-009", ["x" * 100] * (MAX_FULL_READING_PAGES + 1), {1})
+    assert long.too_long and not long.complete
+    assert check_reading([long], "p") == []
+    assert "trop long" in long.summary() and "PAPER-009" in long_papers([long])[0]
+    dense = coverage("PAPER-010", ["x" * (MAX_FULL_READING_CHARS // 2 + 1)] * 2, set())
+    assert dense.too_long and long_papers([dense])
+    short = coverage("PAPER-011", ["x" * 100] * 3, set())
+    assert not short.too_long and check_reading([short], "p") and long_papers([short]) == []
 
 
 def test_format_and_parse_ranges():
