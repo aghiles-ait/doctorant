@@ -92,9 +92,10 @@ export function Transitions({ project, onChanged }: { project: ProjectView; onCh
   const move = useAction((target: string, force: boolean) => api.transition(project.id, target, force), onChanged);
   const [target, setTarget] = useState<State | "">("");
   const fromGate = GATES.has(project.state);
-  const forceable = (Object.keys(STATES) as State[])
-    .filter((s) => s !== project.state && !GATES.has(s) && s !== "COMPLETED");
   const states = Object.keys(STATES) as State[];
+  // Depuis une gate : retour en arrière seulement (avancer reste la décision humaine, dans le terminal).
+  const forceable = states.filter((s) => s !== project.state && !GATES.has(s) && s !== "COMPLETED"
+    && (!fromGate || states.indexOf(s) < states.indexOf(project.state)));
   const force = () => {
     if (!target) return;
     const back = states.indexOf(target) < states.indexOf(project.state);
@@ -116,17 +117,16 @@ export function Transitions({ project, onChanged }: { project: ProjectView; onCh
       ))}
       <details>
         <summary>Revenir à un état antérieur ou forcer une transition</summary>
-        {fromGate ? <p className="sub">Impossible depuis une gate : la décision est humaine, dans le terminal
-          (research-lab gate approve / revise).</p> : (
-          <div className="filters">
-            <select value={target} onChange={(e) => setTarget(e.target.value as State)}>
-              <option value="">État cible…</option>
-              {forceable.map((s) => <option key={s} value={s}>{STATES[s].label} ({s})</option>)}
-            </select>
-            <Button busy={move.busy} disabled={!target} onClick={force}>Forcer</Button>
-            <span className="sub">Les gates et « Terminé » ne s'atteignent jamais ainsi.</span>
-          </div>
-        )}
+        <div className="filters">
+          <select value={target} onChange={(e) => setTarget(e.target.value as State)}>
+            <option value="">État cible…</option>
+            {forceable.map((s) => <option key={s} value={s}>{STATES[s].label} ({s})</option>)}
+          </select>
+          <Button busy={move.busy} disabled={!target} onClick={force}>Forcer</Button>
+          <span className="sub">{fromGate
+            ? "Depuis une gate, seulement en arrière (la soumission est effacée) ; approuver ou réviser se fait dans le terminal (research-lab gate approve / revise)."
+            : "Les gates et « Terminé » ne s'atteignent jamais ainsi."}</span>
+        </div>
       </details>
       <Failure error={move.error} />
     </div>

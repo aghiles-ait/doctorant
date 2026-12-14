@@ -116,7 +116,7 @@ cd web && npm install && npm run build && cd ..   # une fois, puis après chaque
 | `GET /api/config`, `PUT /api/config/{name}` | Réglages de `config/` (validés, commentaires conservés) |
 | `POST /api/projects` | `project init` |
 | `PUT /api/projects/{id}/documents/scope.md` | Dépôt de `scope.md` (état `SCOPING`) |
-| `POST /api/projects/{id}/transition` | `project transition [--force]` (jamais les gates) |
+| `POST /api/projects/{id}/transition` | `project transition [--force]` (jamais vers une gate ; depuis une gate, seulement en arrière) |
 | `POST /api/projects/{id}/search` | `watch search` |
 | `POST /api/projects/{id}/fulltext` | `fulltext fetch` |
 | `POST /api/projects/{id}/papers/pdf?filename=…[&doi=…\|&arxiv_id=…]` | `corpus add-pdf` (corps : le PDF, `application/pdf`) |

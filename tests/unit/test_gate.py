@@ -133,3 +133,14 @@ def test_gate_records_are_immutable(submitted, human):
                       "UPDATE gate_submissions SET actor = 'x'", "DELETE FROM gate_submissions"):
         with pytest.raises(sqlite3.IntegrityError):
             submitted.db.conn.execute(statement)
+
+
+def test_forced_return_from_the_gate_erases_the_submission(submitted, settings):
+    """Revenir avant la gate ne la contourne pas : la soumission disparaît, il faudra soumettre de nouveau."""
+    with pytest.raises(TransitionError, match="humain"):
+        submitted.transition(ResearchState.PROBLEM_FORMULATION, actor="alice", policy=settings.policy, force=True)
+    project = submitted.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=settings.policy, force=True)
+    assert project.state == ResearchState.LITERATURE_REVIEW
+    assert submitted.load_gaps() == []
+    assert submitted.gate_export(approvals.Gate.GATE_1) == []
+    assert len(submitted.load_evidence()) == 3

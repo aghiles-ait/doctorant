@@ -146,15 +146,19 @@ def check_transition(current: S, target: S, facts: ProjectFacts) -> None:
         raise TransitionError(error)
 
 
-# États qu'une transition forcée ne peut ni quitter ni atteindre : la soumission à une gate fige un
-# dossier et seule la décision humaine en sort ; COMPLETED n'est atteint que par l'approbation de la Gate 2.
+# États qu'une transition forcée ne peut jamais atteindre, et dont elle ne sort qu'en arrière : la
+# soumission à une gate fige un dossier et seule la décision humaine le fait avancer ; COMPLETED n'est
+# atteint que par l'approbation de la Gate 2. Revenir avant une gate efface sa soumission et ses
+# décisions (`_rewind`), ce qui ne fait progresser le projet d'aucun pas.
 _GATE_STATES = {S.AWAITING_GATE_1, S.AWAITING_GATE_2, S.COMPLETED}
+_STATE_ORDER = list(S)
 
 
 def check_forced_transition(current: S, target: S) -> None:
     if target == current:
         raise TransitionError(f"Le projet est déjà à l'état {current}")
-    if current in _GATE_STATES - {S.COMPLETED} or target in _GATE_STATES:
+    backwards = _STATE_ORDER.index(target) < _STATE_ORDER.index(current)
+    if target in _GATE_STATES or (current in _GATE_STATES - {S.COMPLETED} and not backwards):
         raise TransitionError(
             f"Transition forcée {current} → {target} refusée : les gates restent décidées par un humain "
             "(`research-lab gate submit`, puis `gate approve` ou `gate revise`)"

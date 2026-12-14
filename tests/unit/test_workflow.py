@@ -93,8 +93,11 @@ def test_forced_transition_requires_a_different_state(repo):
         repo.transition(ResearchState.GAP_ANALYSIS, actor="alice", policy=POLICY, force=True)
 
 
-def test_forced_transition_cannot_leave_a_gate():
+def test_forced_transition_leaves_a_gate_only_backwards():
     from research_lab.workflow.transitions import check_forced_transition
-    for gate in (ResearchState.AWAITING_GATE_1, ResearchState.AWAITING_GATE_2):
-        with pytest.raises(TransitionError, match="humain"):
-            check_forced_transition(gate, ResearchState.SOLUTION_DESIGN)
+    with pytest.raises(TransitionError, match="humain"):
+        check_forced_transition(ResearchState.AWAITING_GATE_1, ResearchState.PROBLEM_FORMULATION)
+    with pytest.raises(TransitionError, match="humain"):
+        check_forced_transition(ResearchState.AWAITING_GATE_2, ResearchState.COMPLETED)
+    check_forced_transition(ResearchState.AWAITING_GATE_1, ResearchState.LITERATURE_REVIEW)
+    check_forced_transition(ResearchState.AWAITING_GATE_2, ResearchState.SOLUTION_DESIGN)
