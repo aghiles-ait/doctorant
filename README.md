@@ -1,40 +1,139 @@
 # AI Research Doctorant
 
-Laboratoire de recherche scientifique assisté par IA, piloté depuis Claude Code.
-Spécification : [specs.md](specs.md).
-Procédures d'exploitation (suivre un projet, décisions humaines, déblocage, sauvegarde, coûts) :
-[docs/exploitation.md](docs/exploitation.md).
+Laboratoire de recherche assisté par IA, piloté depuis Claude Code : à partir d'un sujet, un agent
+« doctorant » cherche la littérature (arXiv, OpenAlex), lit les publications, établit des gaps
+appuyés sur des preuves vérifiées, formule des questions et hypothèses, compare des solutions, les
+soumet à une revue critique indépendante et rédige un Research Proposal. Deux validations humaines
+(Gate 1 : gaps retenus ; Gate 2 : Proposal) ne peuvent être prises que par toi, dans ton terminal.
 
-**Pour s'y retrouver** : `.venv/bin/research-lab serve --open` lance l'interface web sur
-http://127.0.0.1:8765 : tous les projets, diagramme d'état, livrables de chaque état, prochaine étape, qualité,
-coûts ; onglet « Paramètres » pour les réglages communs (`config/`). Les données sont lues dans la base à
-l'ouverture : recharger la page pour actualiser. Lecture seule : les
-décisions humaines restent dans le terminal.
+- Conception : [specs.md](specs.md)
+- Exploitation au quotidien (suivre un projet, décisions, déblocage, sauvegarde, coûts) :
+  [docs/exploitation.md](docs/exploitation.md)
+
+## Prérequis
+
+- Python ≥ 3.12
+- [Claude Code](https://docs.claude.com/en/docs/claude-code) (commande `claude`)
+- Node.js ≥ 18, seulement pour l'interface web
 
 ## Installation
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
-cp .env.example .env   # facultatif : clé API OpenAlex
+.venv/bin/pytest                       # vérifie l'installation (hors réseau)
 
-# Interface web (React, Node.js ≥ 18) : à compiler une fois, puis après chaque modification de web/
+# Facultatif : clé API OpenAlex gratuite (https://openalex.org/settings/api)
+cp .env.example .env                   # puis renseigner OPENALEX_API_KEY et OPENALEX_MAILTO
+
+# Facultatif : interface web, à recompiler après chaque mise à jour de web/
 cd web && npm install && npm run build && cd ..
 ```
 
-Les variables `OPENALEX_API_KEY` et `OPENALEX_MAILTO` sont lues dans l'environnement du
-processus (le fichier `.env` n'est pas chargé automatiquement : `set -a; source .env; set +a`).
-Sans clé, OpenAlex limite les requêtes à un petit budget quotidien partagé par adresse IP.
+Le fichier `.env` n'est pas chargé automatiquement : avant de lancer `claude` ou la CLI,
+`set -a; source .env; set +a`. Sans clé, OpenAlex limite les requêtes à un petit budget quotidien
+partagé par adresse IP (0,10 $ par jour), vite épuisé par une recherche bibliographique.
 
-## Utilisation avec Claude Code
+## Lancer un projet
 
-Lancer `claude` à la racine du dépôt, puis par exemple :
+À la racine du dépôt :
 
-> Utilise l'agent doctorant pour démarrer un projet sur la gouvernance décentralisée de l'IA.
+```bash
+claude --agent doctorant
+```
 
-L'agent crée le projet, rédige `scope.md`, puis exécute le skill `scientific-watch`.
+puis, par exemple :
 
-## Utilisation directe de la CLI
+> Démarre un projet sur la gouvernance décentralisée de l'IA, période 2022-01-01 → 2026-11-30.
+
+L'agent rédige `scope.md` (périmètre, critères d'inclusion et d'exclusion), cherche, trie, fait lire
+chaque publication incluse par l'agent `paper-reader`, puis établit et classe les gaps. Il s'arrête à
+la **Gate 1**.
+
+Lance-le avec `--agent doctorant` plutôt que de demander « utilise l'agent doctorant » dans une
+session `claude` ordinaire : il doit être la conversation principale pour lancer lui-même ses
+sous-agents (`paper-reader`, `scientific-reviewer`). Lancé comme sous-agent, il s'arrête et te demande
+de lancer chaque lecture à sa place.
+
+**Sans surveillance** (l'agent s'arrête de lui-même aux gates) :
+
+```bash
+claude -p --agent doctorant --permission-mode acceptEdits "Démarre un projet sur …"
+```
+
+Les commandes autorisées sont dans [.claude/settings.json](.claude/settings.json) ; en mode `-p`,
+tout le reste est refusé.
+
+### Ensuite
+
+1. **Gate 1** : lis `research/projects/<id>/gaps.json`, `alignment.json` et `literature-review.md`
+   (ou l'interface web), puis décide dans **ton propre terminal**, hors de Claude Code :
+   ```bash
+   .venv/bin/research-lab gate status <id>
+   .venv/bin/research-lab gate approve <id> --gap GAP-001 --comment "…"   # ou : gate revise <id> --comment "Chercher aussi …"
+   ```
+2. Relance `claude --agent doctorant` (« Poursuis le projet <id> ») : questions, hypothèses,
+   solutions, revue critique par `scientific-reviewer`, rédaction du Proposal. Il s'arrête à la **Gate 2**.
+3. **Gate 2** : lis `research-proposal.md` et `scientific-review.json`, puis `gate approve` ou
+   `gate revise` dans ton terminal.
+
+À tout moment :
+
+```bash
+.venv/bin/research-lab project resume <id>   # où en est le projet, ce qui bloque la suite
+.venv/bin/research-lab costs report <id>     # coût en équivalent API, par agent et par état
+.venv/bin/research-lab serve --open          # interface web (section suivante)
+```
+
+Une session coupée ne perd rien de ce qui a été enregistré : relance l'agent, il reprend avec
+`project resume`.
+
+## Interface web et API REST
+
+Un seul serveur (FastAPI, `127.0.0.1` seulement) sert l'interface React et l'API REST :
+
+```bash
+cd web && npm install && npm run build && cd ..   # une fois, puis après chaque mise à jour de web/
+.venv/bin/research-lab serve --open               # http://127.0.0.1:8765, Ctrl+C pour arrêter
+.venv/bin/research-lab serve --port 9000          # autre port
+```
+
+- **Interface** : http://127.0.0.1:8765. Tous les projets, diagramme d'état cliquable, livrables de
+  chaque état, prochaine étape, revues, qualité, coûts ; onglet « Paramètres » pour les réglages
+  communs (`config/`). Elle lit la base à l'ouverture : recharger la page pour actualiser. Si
+  `web/dist` n'est pas compilé, `serve` le signale et ne sert que l'API.
+- **API REST** : documentation interactive (Swagger) sur http://127.0.0.1:8765/api/docs, schéma
+  OpenAPI sur `/api/openapi.json`. Les écritures passent par les mêmes opérations et contrôles que la
+  CLI, et sont refusées depuis une origine autre que locale.
+
+| Méthode et chemin | Rôle |
+|---|---|
+| `GET /api/projects`, `GET /api/projects/{id}` | Projets ; tout un projet (état, historique, corpus, preuves, gaps, questions, solutions, revues, qualité, coûts) |
+| `GET /api/projects/{id}/files/{name}` | Livrable exporté (`gaps.json`, `papers.json`…) |
+| `GET /api/projects/{id}/documents/{name}` | Document rédigé (`scope.md`, `literature-review.md`, `research-proposal.md`) |
+| `GET /api/papers/{paper_id}/pdf` | PDF d'une publication |
+| `GET /api/workflow` | États du workflow et livrables de chaque état |
+| `GET /api/config`, `PUT /api/config/{name}` | Réglages de `config/` (validés, commentaires conservés) |
+| `POST /api/projects` | `project init` |
+| `PUT /api/projects/{id}/documents/scope.md` | Dépôt de `scope.md` (état `SCOPING`) |
+| `POST /api/projects/{id}/transition` | `project transition [--force]` (jamais les gates) |
+| `POST /api/projects/{id}/search` | `watch search` |
+| `POST /api/projects/{id}/fulltext` | `fulltext fetch` |
+| `POST /api/projects/{id}/repair` | `project resume --repair` |
+| `POST /api/projects/{id}/delete` | `project delete` (identifiant à retaper) |
+| `POST /api/costs/sync` | `costs sync` |
+| `POST /api/backup` | `db backup` dans `backups/<date>/` |
+
+Les décisions humaines (gates, `eval rate`) n'ont pas d'équivalent dans l'interface ni dans l'API :
+elles restent dans ton terminal.
+
+**Développer l'interface** : laisser tourner `research-lab serve`, puis `cd web && npm run dev`
+(Vite, rechargement à chaud ; les appels `/api` sont relayés vers le port 8765).
+
+## Référence de la CLI
+
+Ce que fait l'agent, commande par commande. Utile pour comprendre ou débloquer un projet ;
+en temps normal, c'est l'agent qui les lance.
 
 ### Périmètre et recherche bibliographique
 
@@ -95,7 +194,7 @@ Une preuve n'est acceptée que si son extrait figure réellement dans la publica
 indiquée du texte intégral, ou dans le résumé quand aucune version libre n'existe. La comparaison
 ignore la casse, les accents, la ponctuation et les espaces, pour tolérer les artefacts
 d'extraction des PDF. Elle ne juge pas si l'extrait soutient l'affirmation : c'est le rôle du
-reviewer (sprint 3) et de la Gate 1.
+reviewer et de la Gate 1.
 
 ### Gaps et alignement sur les valeurs
 
@@ -272,120 +371,14 @@ de tes données de recherche.
 .venv/bin/pytest -m network  # appels réels à arXiv et OpenAlex
 ```
 
-## État d'avancement
+## Limites
 
-**Sprint 1 — implémenté**
-- Projet persistant et transitions `NEW → SCOPING → LITERATURE_SEARCH` contrôlées par le code
-  (`scope.md` obligatoire avant la recherche).
-- Connecteurs arXiv et OpenAlex : pagination, limites de débit, relances (15, 60 puis 180 s, ou
-  `Retry-After` plafonné à 300 s), filtres configurables (catégories arXiv ; discipline, résumé exigé
-  et types de publication sur OpenAlex).
-- Corpus par projet (`papers.json`) : identifiants `PAPER-xxx` stables, déduplication
-  par DOI, arXiv ID, OpenAlex ID puis titre et année, provenance de chaque résultat.
-- Journal des recherches (`search-log.json`) : requête envoyée à chaque API, période,
-  horodatages, nombre de résultats, erreurs, version de l'outil et empreinte de configuration.
-- Agent `doctorant` (étapes 1 et 2) et skill `scientific-watch`.
-
-**Sprint 2 — implémenté**
-
-*Base de données*
-- Base SQLite partagée, migrations numérotées, import sans perte des projets du sprint 1.
-- Garanties portées par la base : identifiants immuables, publications et journal jamais
-  supprimés, toute publication a au moins un identifiant externe, écritures en une transaction.
-- Déduplication sur toute la base ; doublons probables signalés (`merge_warnings`) quand deux
-  publications existantes se révèlent identiques, plutôt que fusionnées automatiquement.
-
-*État de l'art*
-- Tri des publications (`included` / `excluded`) avec justification historisée.
-- Texte intégral : PDF arXiv puis versions libres d'OpenAlex, texte extrait page par page,
-  stocké dans `knowledge/papers/` et protégé par son empreinte.
-- Lecture vérifiable : chaque page affichée par `fulltext show` est enregistrée ; le texte principal
-  (jusqu'aux références) de chaque publication incluse doit avoir été affiché en entier, et une preuve
-  ne cite qu'une page affichée (`fulltext status` donne la couverture). Facultatifs : les pages de l'état
-  de l'art du papier lui-même et les annexes ; un texte de plus de 60 pages ou 120 000 caractères n'a pas
-  à être lu en entier (avertissement de `review check`, à signaler dans les Limites).
-- Chaque publication est lue par l'agent `paper-reader` (`.claude/agents/paper-reader.md`), au plus 3 en parallèle,
-  dans son propre contexte : la conversation du doctorant ne grossit pas à chaque lecture.
-- Recherches plafonnées signalées par `corpus check` (à compléter jusqu'à 300 résultats annoncés) ;
-  une recherche contradictoire sans résultat ne compte pas.
-- Preuves `EV-xxx` vérifiées contre le texte, immuables, retirables avec une raison ;
-  matrice de preuves `evidence-matrix.json`.
-- Contrôle des citations de `literature-review.md` et transitions `LITERATURE_REVIEW` /
-  `GAP_ANALYSIS` conditionnées. Skill `literature-review`, agent `doctorant` étape 3.
-
-*Gaps et valeurs*
-- Gaps `GAP-xxx` versionnés (identifiant stable, historique en ajout seul), appuyés sur des
-  preuves vérifiées ; règles de force des preuves, de statut et de nouveauté contrôlées par le code.
-- Recherches contradictoires rattachées à un gap (`--for-gap`), seules recherches permises en
-  `GAP_ANALYSIS` ; tri, texte intégral et preuves des publications qu'elles trouvent.
-- Évaluation de chaque gap actif au regard de `research-values.yaml`, score de priorité,
-  `gaps.json`, `alignment.json`, `gap check`. Skills `gap-analysis` et `values-alignment`.
-
-*Gate 1*
-- Gate 1 : soumission par l'agent avec empreintes des livrables, décision humaine
-  (`approve` avec choix des gaps, ou `revise` avec instructions), enregistrée de façon immuable
-  avec la transition dans une même transaction ; `gate-1.json`, `gate verify`.
-- Les transitions des gates ne passent jamais par `project transition`.
-
-**Sprint 3 — implémenté**
-
-*Questions et hypothèses*
-- Questions `RQ-xxx` versionnées, rattachées aux gaps retenus à la Gate 1, hypothèses falsifiables
-  contrôlées par le code ; `research-questions.json`, `question check`, transition `SOLUTION_DESIGN`.
-  Skill `problem-formulation`, agent `doctorant` étape 6.
-
-*Solutions*
-- Solutions `SOL-xxx` versionnées, au moins deux alternatives par question, comparaison critère par
-  critère figeant les versions comparées ; `solutions.json`, `solution check`, transition
-  `SCIENTIFIC_REVIEW`. Skill `solution-architect`, agent `doctorant` étape 7.
-
-*Revue critique*
-- Agent `scientific-reviewer` (lecture seule) et skill `scientific-critic` : revue immuable par
-  tour, objections `OBJ-xxx`, preuves relues et revérifiées, verdict ; réponses du doctorant
-  contrôlées ; transitions `PROPOSAL_DRAFT` / `SOLUTION_DESIGN` selon le verdict, nombre de tours
-  limité ; `scientific-review.json`, `critique check`.
-
-*Research Proposal*
-- Modèle `templates/research-proposal.md`, `references.bib` généré depuis la base pour les seules
-  publications citées, `proposal check` (sections, citations, couverture du raisonnement, Q5).
-  Skill `research-writer`, agent `doctorant` étape 9.
-
-*Gate 2*
-- Soumission du Proposal (empreintes des livrables, versions des questions et solutions), décision
-  humaine dans un terminal interactif, `approve` → `COMPLETED`, `revise` → `SOLUTION_DESIGN` ;
-  `gate-2.json`. Mêmes commandes `gate` que pour la Gate 1.
-
-**Sprint 4 — implémenté**
-- Reprise après interruption : `project resume` relit tout dans la base (état, étape, instructions de
-  la dernière décision de gate, blocages de chaque étape suivante) et signale les exports périmés
-  (`--repair` les régénère). Tests de reprise : nouvelle session, interruption avant l'export, au milieu
-  d'une transaction ou d'une décision de gate.
-- `project transition --force` : n'importe quel état sans précondition, hors gates. En avant, tracé dans l'historique ;
-  en arrière (humain seulement, identifiant à retaper), efface tout ce qu'ont produit les états suivants.
-- `project delete` : suppression définitive d'un projet (humain seulement, identifiant à retaper).
-- Évaluation de la qualité scientifique (`eval`) : `eval report <id>` calcule des indicateurs Q1 à Q5, revue
-  et workflow (identifiants, provenance, citations, lecture, recherches contradictoires, hypothèses testées,
-  limites, verdict, transitions forcées) ; ils mesurent ce qui est vérifiable, pas la valeur scientifique.
-  `eval rate <id>` : notation humaine des gaps retenus et des hypothèses selon la grille de
-  `research-policy.yaml` (terminal interactif, refusée à un agent comme les gates) ; `human-evaluation.json`.
-  `eval summary` : sujets évalués par un humain (cible du MVP : 3) et moyennes par critère.
-- Suivi des coûts (`costs`) : `costs sync` lit les transcriptions de Claude Code (jetons de chaque réponse
-  du modèle) et les conserve dans la base, une seule fois par réponse ; un hook le lance à la fin de chaque
-  sous-agent et de chaque session. `costs report [<id>]` : coût en équivalent API (prix de
-  `config/costs.yaml`) par agent, état du workflow et modèle. Seuls les agents de recherche sont attribués
-  à un projet ; le développement du laboratoire est compté à part (`main`).
-- Non-régression (`tests/regression/`) : une migration publiée ne change plus ; toute base, à n'importe
-  quelle version du schéma, se met à jour ; le scénario complet (du sujet à la Gate 2) produit les mêmes
-  livrables et sorties de contrôle que les références de `golden/` ; les instantanés `fixtures/snapshot-vN/`
-  d'anciennes versions restent lisibles, exports identiques et validations vérifiables. Après un changement
-  voulu : `UPDATE_GOLDEN=1 .venv/bin/pytest tests/regression`, puis relire le diff ; après une migration,
-  ajouter un instantané avec `REGRESSION_SNAPSHOT=1`.
-- `db backup <dossier>` : sauvegarde cohérente de la base, des textes intégraux et des dossiers des projets.
-- Procédures d'exploitation : [docs/exploitation.md](docs/exploitation.md).
-
-**Non implémenté**
-- Connecteurs Semantic Scholar et Crossref ; vérification de l'existence des DOI auprès de Crossref.
-- En `LITERATURE_REVIEW`, plus de nouvelle recherche bibliographique ; en `GAP_ANALYSIS`, seulement
-  des recherches contradictoires. Le retour à `LITERATURE_SEARCH` passe par `gate revise`.
+- Sources : arXiv et OpenAlex seulement (ni Semantic Scholar ni Crossref) ; l'existence des DOI
+  n'est pas vérifiée auprès de Crossref.
+- Seules les publications en accès libre sont lues en entier ; les autres ne sont citables que
+  sur leur résumé.
+- Le code vérifie qu'un extrait cité figure dans la publication, pas qu'il soutient l'affirmation :
+  c'est le rôle de la revue critique et des gates.
+- Le contrôle des gates (variable `CLAUDECODE`, terminal interactif, règles `deny`) empêche l'agent
+  d'approuver en suivant son workflow ; ce n'est pas une authentification forte.
 - Pas de décision `reject` aux gates : `revise` couvre le besoin.
-- `templates/gap-record.json` : sprint 4.
