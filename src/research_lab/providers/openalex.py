@@ -143,3 +143,17 @@ class OpenAlexProvider:
                 if total is not None and (page - 1) * per_page >= total:
                     break
         return ProviderResult(hits=hits[: query.max_results], provider_query=filter_, total_available=total, warnings=warnings)
+
+    def lookup_doi(self, doi: str) -> tuple[SourceHit | None, str]:
+        """L'œuvre OpenAlex de ce DOI (None si OpenAlex ne le connaît pas) et la requête envoyée."""
+        query = f"{self._config.base_url}/works/doi:{doi}"
+        try:
+            work = self._http.get(query, params={"select": _SELECT}).json()
+        except ProviderError as exc:
+            if exc.status == 404:
+                return None, query
+            raise
+        except ValueError as exc:
+            raise ProviderError(f"Réponse OpenAlex inattendue : {exc}") from exc
+        hit, _ = parse_work(work)
+        return hit, query

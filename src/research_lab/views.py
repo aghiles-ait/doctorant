@@ -5,6 +5,7 @@ qualité et coûts. Tout est lu dans la base à chaque appel ; rien n'est écrit
 from collections import Counter
 from pathlib import Path
 
+from research_lab.manual import MANUAL_QUERY_PREFIX
 from research_lab.config import Settings
 from research_lab.config_edit import CONFIG_FILES, INFORMATIVE, config_data
 from research_lab.costs import cost_report, load_usage
@@ -106,7 +107,8 @@ def project_view(repo: ProjectRepository, settings: Settings) -> dict:
                  "venue": p.venue, "status": str(p.status), "url": _paper_url(p),
                  "pdf": _local_pdf(repo, p.paper_id),
                  "sources": sorted({str(x.source) for x in p.provenance}),
-                 "searches": sorted({x.search_id for x in p.provenance}), "reason": reasons.get(p.paper_id)}
+                 "searches": sorted({x.search_id for x in p.provenance}), "reason": reasons.get(p.paper_id),
+                 "manual": any(x.query.startswith(MANUAL_QUERY_PREFIX) for x in p.provenance)}
                 for p in papers
             ],
         },

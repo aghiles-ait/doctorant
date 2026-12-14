@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { GateRound, ProjectView, State, Workflow } from "../types";
 import { STATES, fmtDate } from "../workflow";
-import { FulltextButton, ScopeUpload, SearchForm } from "./actions";
+import { FulltextButton, PdfUpload, ScopeUpload, SearchForm } from "./actions";
 import { CorpusTable, SearchTable } from "./tables";
 import { Badge, Empty, Figures, verdictTone } from "./ui";
 
@@ -38,8 +38,14 @@ export function StateDetail({ project, workflow, state, onOpenDocument, onChange
 // Opérations déterministes possibles depuis l'interface, quand l'état affiché est l'état actuel du projet.
 const ACTIONS: Partial<Record<State, (p: ProjectView, onChanged: () => void) => ReactNode>> = {
   SCOPING: (p, onChanged) => <ScopeUpload project={p} onChanged={onChanged} />,
-  LITERATURE_SEARCH: (p, onChanged) => <SearchForm project={p} onChanged={onChanged} />,
-  LITERATURE_REVIEW: (p, onChanged) => <FulltextButton project={p} onChanged={onChanged} />,
+  LITERATURE_SEARCH: (p, onChanged) => <>
+    <SearchForm project={p} onChanged={onChanged} />
+    <PdfUpload project={p} onChanged={onChanged} />
+  </>,
+  LITERATURE_REVIEW: (p, onChanged) => <>
+    <FulltextButton project={p} onChanged={onChanged} />
+    <PdfUpload project={p} onChanged={onChanged} />
+  </>,
   GAP_ANALYSIS: (p, onChanged) => <SearchForm project={p} onChanged={onChanged} forGap />,
 };
 

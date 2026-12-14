@@ -13,7 +13,7 @@ export interface StateChange { from_state: State | null; to_state: State; at: st
 
 export interface Paper {
   id: string; title: string; year: number | null; venue: string | null; status: string; url: string | null;
-  pdf: string | null; sources: string[]; searches: string[]; reason: string | null;
+  pdf: string | null; sources: string[]; searches: string[]; reason: string | null; manual: boolean;
 }
 
 export interface Search {

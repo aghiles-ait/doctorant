@@ -3,8 +3,8 @@ import type { State } from "./types";
 export const STATES: Record<State, { label: string; description: string }> = {
   NEW: { label: "Nouveau", description: "Projet créé dans la base." },
   SCOPING: { label: "Périmètre", description: "Sujet, questions initiales, inclus / exclus, mots-clés, critères de sélection (scope.md)." },
-  LITERATURE_SEARCH: { label: "Recherche biblio.", description: "Requêtes arXiv et OpenAlex journalisées ; corpus dédupliqué avec provenance." },
-  LITERATURE_REVIEW: { label: "État de l'art", description: "Tri des publications, lecture du texte intégral, preuves EV-xxx vérifiées, literature-review.md." },
+  LITERATURE_SEARCH: { label: "Recherche biblio.", description: "Requêtes arXiv et OpenAlex journalisées, PDF ajoutés à la main ; corpus dédupliqué avec provenance, trié sur titres et résumés (§N de scope.md)." },
+  LITERATURE_REVIEW: { label: "État de l'art", description: "Lecture du texte intégral des publications incluses, preuves EV-xxx vérifiées, literature-review.md." },
   GAP_ANALYSIS: { label: "Analyse des gaps", description: "Gaps établis par la littérature, recherches contradictoires, évaluation au regard des valeurs." },
   AWAITING_GATE_1: { label: "Gate 1", description: "Décision humaine : quels gaps retenir (ou révision de la recherche)." },
   PROBLEM_FORMULATION: { label: "Problématique", description: "Questions de recherche RQ-xxx et hypothèses falsifiables sur les gaps retenus." },
@@ -18,8 +18,8 @@ export const STATES: Record<State, { label: string; description: string }> = {
 // Ce que produit chaque état : effacé par un retour en arrière forcé vers un état antérieur.
 export const PRODUCES: Partial<Record<State, string>> = {
   SCOPING: "scope.md",
-  LITERATURE_SEARCH: "recherches et corpus (publications qu'aucun autre projet n'utilise)",
-  LITERATURE_REVIEW: "tri, preuves, pages lues, literature-review.md",
+  LITERATURE_SEARCH: "recherches, corpus et tri (publications qu'aucun autre projet n'utilise)",
+  LITERATURE_REVIEW: "preuves, pages lues, literature-review.md",
   GAP_ANALYSIS: "gaps, évaluations sur les valeurs, recherches contradictoires et publications qu'elles seules ont apportées, brouillons",
   AWAITING_GATE_1: "soumissions et décisions de la Gate 1",
   PROBLEM_FORMULATION: "questions de recherche et hypothèses",

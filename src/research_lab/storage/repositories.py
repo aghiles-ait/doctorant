@@ -55,8 +55,8 @@ _ORDER = {state: i for i, state in enumerate(ResearchState)}
 _S = ResearchState
 _IN = "{0} IN (SELECT {0} FROM {1} WHERE project_id = ?)"
 # Données produites à chaque état (enfants avant parents) : un retour en arrière forcé efface celles des états
-# postérieurs à l'état cible. Le corpus (LITERATURE_SEARCH), le tri (LITERATURE_REVIEW) et les recherches
-# contradictoires (GAP_ANALYSIS) demandent un traitement de plus, dans `_erase_after`.
+# postérieurs à l'état cible. Le corpus et son tri (LITERATURE_SEARCH) et les recherches contradictoires
+# (GAP_ANALYSIS) demandent un traitement de plus, dans `_erase_after`.
 _STATE_DATA: dict[ResearchState, list[tuple[str, str]]] = {
     _S.COMPLETED: [("rating_sessions", "project_id = ?")],
     _S.AWAITING_GATE_2: [("gate_decisions", "project_id = ? AND gate = 'gate_2'"),
@@ -74,8 +74,7 @@ _STATE_DATA: dict[ResearchState, list[tuple[str, str]]] = {
                          ("gate_submissions", "project_id = ? AND gate = 'gate_1'")],
     _S.GAP_ANALYSIS: [("alignments", _IN.format("gap_id", "gaps")), ("gap_evidence", _IN.format("gap_id", "gaps")),
                       ("gap_versions", _IN.format("gap_id", "gaps"))],
-    _S.LITERATURE_REVIEW: [("page_reads", "project_id = ?"), ("evidence", "project_id = ?"),
-                           ("screening_decisions", "project_id = ?")],
+    _S.LITERATURE_REVIEW: [("page_reads", "project_id = ?"), ("evidence", "project_id = ?")],
 }
 # Fichiers rédigés à chaque état (les exports JSON sont régénérés depuis la base).
 _STATE_FILES: dict[ResearchState, list[str]] = {
@@ -460,9 +459,8 @@ class ProjectRepository:
                 delete("provenance", "search_id IN (SELECT search_id FROM searches WHERE project_id = ? AND gap_id IS NOT NULL)")
                 delete("searches", "project_id = ? AND gap_id IS NOT NULL")
                 delete("gaps", "project_id = ?")
-            elif state == ResearchState.LITERATURE_REVIEW:
-                conn.execute("UPDATE project_papers SET status = ? WHERE project_id = ?", (PaperStatus.CANDIDATE, self.project_id))
             elif state == ResearchState.LITERATURE_SEARCH:
+                delete("screening_decisions", "project_id = ?")
                 delete("provenance", "search_id IN (SELECT search_id FROM searches WHERE project_id = ?)")
                 delete("searches", "project_id = ?")
                 delete("project_papers", "project_id = ?")

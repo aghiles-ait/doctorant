@@ -1,6 +1,6 @@
 ---
 name: literature-review
-description: État de l'art traçable. Trie le corpus selon scope.md, récupère le texte intégral des publications incluses, enregistre des preuves vérifiées (EV-xxx) et rédige literature-review.md dont chaque affirmation cite ses preuves. À utiliser quand un projet a terminé sa recherche bibliographique (corpus check OK) et doit passer à l'état de l'art.
+description: État de l'art traçable. Récupère et fait lire le texte intégral des publications incluses (le tri est fait pendant la recherche), enregistre des preuves vérifiées (EV-xxx) et rédige literature-review.md dont chaque affirmation cite ses preuves. À utiliser quand un projet a terminé sa recherche bibliographique et son tri (corpus check OK, aucune candidate) et doit passer à l'état de l'art.
 allowed-tools: Read, Write(research/projects/*/literature-review.md), Edit(research/projects/*/literature-review.md), Bash(.venv/bin/research-lab *), Agent
 ---
 
@@ -13,7 +13,7 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
 
 ## Input
 
-- `project_id` : projet à l'état `LITERATURE_SEARCH` (corpus au statut `OK`) ou déjà `LITERATURE_REVIEW`.
+- `project_id` : projet à l'état `LITERATURE_SEARCH` (corpus au statut `OK`, entièrement trié) ou déjà `LITERATURE_REVIEW`.
 - `research/projects/<project_id>/scope.md` : question de recherche, critères d'inclusion et d'exclusion.
 - Corpus : `.venv/bin/research-lab corpus list <id> --json`.
 
@@ -21,40 +21,18 @@ publication est refusée. Ne contourne jamais ce contrôle en reformulant un ext
 
 1. **Entrer dans l'état de l'art** (si nécessaire) :
    `.venv/bin/research-lab project transition <id> LITERATURE_REVIEW`
-   Refusé si `corpus check` n'est pas `OK` : le signaler, ne pas forcer.
+   Refusé si `corpus check` n'est pas `OK`, s'il reste des candidates à trier ou si aucune n'est incluse :
+   le signaler (retour au skill `scientific-watch`), ne pas forcer.
 
-2. **Trier en deux passes**, au regard des critères de `scope.md` uniquement — pas des valeurs de
-   `research-values.yaml`. Ne pas trier candidat par candidat avec `corpus show` : chaque appel renvoie
-   toute la conversation, et 100 candidats triés sur résumé ont coûté 7,1 M de tokens à l'agent researcher
-   d'iexec-openclaw (2026-11-30).
-   - **Titres** : `.venv/bin/research-lab corpus titles <id>` affiche toutes les candidates, une ligne
-     chacune (type de publication et revue compris). Exclure **seulement ce qui est clairement hors
-     périmètre** au vu du titre ; dans le doute, garder. Pas de tri par mots-clés : sur le researcher, un
-     plafond par mots-clés écartait 4 des 10 papiers finalement retenus.
-   - **Résumés** : `corpus abstracts <id>` affiche les 15 candidates suivantes avec leur résumé ; décider
-     chacune, puis relancer jusqu'à ce qu'il n'en reste aucune.
-   - **Une commande par lot**, pas une par publication ; rien n'est enregistré si une décision est refusée :
-   ```
-   .venv/bin/research-lab corpus decide-batch <id> \
-      --exclude "PAPER-012 §3 — titre : régulation financière, sans mécanisme technique" \
-      --exclude "PAPER-030 §2 — titre : chimie des matériaux, hors informatique"
-   .venv/bin/research-lab corpus decide-batch <id> \
-      --include "PAPER-041 §2 — gouvernance d'agents IA par une DAO" \
-      --exclude "PAPER-044 §2 — gouvernance d'entreprise, sans mécanisme décentralisé"
-   ```
-   Publications juridiques, politiques ou de gestion, brevets, livres, rapports : appliquer ce que `scope.md`
-   en dit. S'il n'en dit rien, la règle du doute s'applique (garder) et le signaler dans le compte rendu pour
-   que le chercheur tranche ; ne pas inventer un critère d'exclusion absent de `scope.md`.
-   Une exclusion sur le seul titre commence sa justification par « titre : ». `corpus decide <id> PAPER-xxx
-   --include|--exclude --reason "…"` reste possible pour une décision isolée (révision, exclusion après lecture).
-   La raison suit le format `§N — justification` (refusé sinon) : `N` est la section numérotée de `scope.md`
-   qui fonde la décision, la justification dit en quoi la publication relève ou non de ce critère. Ne pas répéter
-   « inclus » ou « exclu » : la décision le dit déjà. En cas de doute, inclure : l'exclusion se justifie, l'inclusion se vérifie à la lecture.
-   Un travail qui contredit l'hypothèse de départ ou les valeurs du projet **est inclus** s'il est dans le périmètre.
+2. **Révision du tri après lecture** : le tri a été fait pendant la recherche bibliographique (skill
+   `scientific-watch`). Si `paper-reader` montre qu'une publication incluse est hors périmètre, l'exclure avec
+   `corpus decide <id> PAPER-xxx --exclude --reason "§N — …"` (après retrait de ses preuves).
 
 3. **Récupérer le texte intégral** des publications incluses :
    `.venv/bin/research-lab fulltext fetch <id>` puis `fulltext status <id>`.
-   `unavailable` / `failed` : la publication reste utilisable, mais seulement par son résumé.
+   `unavailable` / `failed` : la publication reste utilisable, mais seulement par son résumé. Lister ces
+   publications dans ton compte rendu : si le chercheur en a le PDF, il le rattache avec
+   `corpus add-pdf <id> <fichier.pdf>` (ou depuis l'interface web), puis `paper-reader` la lit comme les autres.
 
 4. **Faire lire chaque publication par un sous-agent `paper-reader`.** Pour chaque publication incluse dont
    le texte est disponible et pas encore lu (`fulltext status <id>`), lance l'agent `paper-reader` avec
@@ -128,8 +106,7 @@ nombre de preuves par type, résultat de `review check`, principales limites.
 
 | Situation | Comportement |
 |---|---|
-| Plus de 300 candidates | Normal : la passe sur les titres en écarte une partie en un seul appel ; ne pas exclure par mots-clés ni sur un critère de coût. |
-| `corpus check` n'est pas `OK` | Ne pas entrer dans l'état de l'art ; renvoyer `NEEDS_MORE_RESEARCH` ou `BLOCKED` à l'agent. |
+| `corpus check` n'est pas `OK`, ou candidates non triées | Ne pas entrer dans l'état de l'art ; renvoyer à l'agent (`NEEDS_MORE_RESEARCH` ou `BLOCKED`), qui termine la recherche et le tri. |
 | Trop peu de publications incluses pour répondre à la question | Le dire dans les Limites ; statut `NEEDS_MORE_RESEARCH`. Ne pas combler par des connaissances hors corpus. |
 | Texte intégral indisponible pour la plupart des publications | Travailler sur les résumés, le signaler dans la Méthode et les Limites. |
 | Preuve refusée de façon répétée | Ne pas reformuler l'extrait pour « passer » : choisir un autre passage ou renoncer à l'affirmation. |

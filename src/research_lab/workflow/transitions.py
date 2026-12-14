@@ -47,9 +47,15 @@ def _scope_written(facts: ProjectFacts) -> str | None:
 
 
 def _corpus_ready(facts: ProjectFacts) -> str | None:
+    """Corpus complet et trié (titres puis résumés) : l'état de l'art ne lit que les publications retenues."""
+    problems = []
     if facts.corpus_status != "OK":
-        return f"le corpus doit être au statut OK (actuellement {facts.corpus_status}, voir `research-lab corpus check`)"
-    return None
+        problems.append(f"le corpus doit être au statut OK (actuellement {facts.corpus_status}, voir `research-lab corpus check`)")
+    if facts.candidate_count:
+        problems.append(f"{facts.candidate_count} publications ne sont pas encore triées (`corpus titles`, `corpus abstracts`)")
+    if not facts.included_count:
+        problems.append("aucune publication incluse")
+    return " ; ".join(problems) or None
 
 
 def _review_complete(facts: ProjectFacts) -> str | None:

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from "react";
-import { api, type FulltextResult, type SearchResult } from "../api";
+import { api, type FulltextResult, type PdfAdded, type ScreeningJob, type SearchResult } from "../api";
 import type { Config, ProjectView, State } from "../types";
 import { GATES, PRODUCES, STATES, label } from "../workflow";
 import { Badge } from "./ui";
@@ -224,6 +224,97 @@ function SearchOutcome({ result }: { result: SearchResult }) {
           ? `${r.hits} résultats sur ${r.total_available ?? "?"} disponibles` : `erreur — ${r.error}`}</div>
       ))}
       {result.status === "failed" && <div className="sub">Corpus inchangé : relancer la même requête.</div>}
+    </div>
+  );
+}
+
+// --- ajout manuel d'un PDF ----------------------------------------------------------
+
+const PDF_OUTCOMES: Record<PdfAdded["outcome"], string> = {
+  new: "nouvelle publication, à trier",
+  added: "déjà connue d'un autre projet, ajoutée à trier",
+  in_project: "déjà dans le projet",
+};
+
+export function PdfUpload({ project, onChanged }: { project: ProjectView; onChanged: () => void }) {
+  const [file, setFile] = useState<File>();
+  const [id, setId] = useState("");
+  const upload = useAction(
+    (f: File, value: string) => api.uploadPdf(project.id, f, value.includes("/") ? value : undefined,
+      value && !value.includes("/") ? value : undefined),
+    onChanged,
+  );
+  const adding = project.state === "LITERATURE_SEARCH";
+  const submit = (e: FormEvent) => { e.preventDefault(); if (file) upload.go(file, id.trim()); };
+  const r = upload.result;
+  return (
+    <form className="form panel" onSubmit={submit}>
+      <b>{adding ? "Ajouter un PDF téléchargé" : "Rattacher un PDF à une publication du projet"}</b>
+      <p className="sub">Le DOI ou l'identifiant arXiv est lu dans les deux premières pages ; les métadonnées viennent
+        d'OpenAlex ou d'arXiv et leur titre doit figurer dans le PDF. {adding
+          ? "Une nouvelle publication arrive « à trier » (journalisée SEARCH-xxx), avec son texte intégral."
+          : "Seules les publications déjà dans le projet sont acceptées à cet état."} Sans identifiant, l'ajout est refusé.</p>
+      <label>Fichier PDF<input type="file" accept="application/pdf,.pdf" required
+        onChange={(e) => setFile(e.target.files?.[0])} /></label>
+      <label>DOI ou identifiant arXiv (seulement si le PDF n'en porte pas)
+        <input value={id} onChange={(e) => setId(e.target.value)} placeholder="ex. 10.1145/3658644.3670001 ou 2401.01234" /></label>
+      <Failure error={upload.error} />
+      {r && <div className="outcome"><b>{r.paper_id}</b> {r.title}
+        <div className="sub">{r.identifier} — {PDF_OUTCOMES[r.outcome]}{r.search_id ? ` (${r.search_id})` : ""} ;
+          texte intégral {r.fulltext === "saved" ? "enregistré" : "déjà disponible, inchangé"}</div></div>}
+      <Button busy={upload.busy} type="submit" disabled={!file}>Ajouter</Button>
+      <ManualScreening project={project} onChanged={onChanged} />
+    </form>
+  );
+}
+
+// « Trier maintenant » : l'agent paper-screener décide sur le titre et le résumé (une session Claude par clic).
+function ManualScreening({ project, onChanged }: { project: ProjectView; onChanged: () => void }) {
+  const [jobs, setJobs] = useState<ScreeningJob[]>([]);
+  const [error, setError] = useState<string>();
+  const refresh = () => api.screeningJobs(project.id).then(setJobs, () => undefined);
+  useEffect(() => { refresh(); }, [project.id]);
+  const running = jobs.some((j) => j.running);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(async () => {
+      const next = await api.screeningJobs(project.id).catch(() => jobs);
+      setJobs(next);
+      if (!next.some((j) => j.running)) onChanged();  // décision enregistrée : relire le projet
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [running, project.id]);
+  const screen = async (paperId: string) => {
+    setError(undefined);
+    try { await api.screenPaper(project.id, paperId); await refresh(); } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const manual = project.papers.all.filter((p) => p.manual);
+  if (!manual.length) return null;
+  const job = (id: string) => jobs.filter((j) => j.paper_id === id).at(-1);
+  return (
+    <div className="outcome">
+      <b>Ajouts manuels</b>
+      <p className="sub">« Trier maintenant » lance l'agent paper-screener (une session Claude, quelques centimes) :
+        décision sur le titre et le résumé selon scope.md, raison « §N — … », comptée dans les coûts du projet.</p>
+      {manual.map((p) => {
+        const j = job(p.id);
+        return (
+          <div key={p.id} className="row">
+            <span><b>{p.id}</b> {p.title}</span>
+            {p.status === "candidate"
+              ? j?.running ? <Badge tone="cur">tri en cours…</Badge>
+                : <button type="button" className="act small" onClick={() => screen(p.id)}>Trier maintenant</button>
+              : <Badge tone={p.status === "included" ? "ok" : "bad"}>{p.status === "included" ? "incluse" : "exclue"}</Badge>}
+            {p.reason && p.status !== "candidate" && <span className="sub">{p.reason}</span>}
+            {j && !j.running && j.exit_code !== 0 && <span className="err-msg">✗ session en échec (code {j.exit_code}) : {j.log}</span>}
+            {j && !j.running && j.exit_code === 0 && p.status === "candidate" &&
+              <span className="err-msg">✗ aucune décision enregistrée : voir {j.log}</span>}
+          </div>
+        );
+      })}
+      <Failure error={error} />
     </div>
   );
 }

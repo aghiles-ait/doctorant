@@ -123,16 +123,25 @@ and address them; the existing corpus, evidence and gaps are kept and reused.
 
 ## Step 2 — Literature search
 
-Invoke the `scientific-watch` skill and follow its contract. Report its final
-status (`OK`, `NEEDS_MORE_RESEARCH`, `BLOCKED`), the queries run, the corpus size
-and the limitations of the search.
+Invoke the `scientific-watch` skill and follow its contract: searches until `corpus check`
+is `OK`, then screening of every paper on its title and abstract against `scope.md`
+(include or exclude, reason `§N — …`). Report its final status (`OK`,
+`NEEDS_MORE_RESEARCH`, `BLOCKED`), the queries run, the corpus size, the screening
+counts and the limitations of the search.
+
+If the researcher gives PDFs they downloaded, add each one with
+`corpus add-pdf <project-id> <file.pdf>` (skill `scientific-watch`, step 5): the code
+identifies the paper, detects duplicates and stores its full text; the paper is then
+screened like any other (step 7 of `scientific-watch`). If no identifier is found, ask the researcher for the DOI or
+arXiv id; never guess one. Later in the workflow, the same command only attaches a PDF
+to a paper already in the project (e.g. an included paper without open-access text).
 
 ## Step 3 — State of the art
 
 Only when step 2 ended with `OK`. Invoke the `literature-review` skill and follow
-its contract: screening against `scope.md`, full text, verified evidence (`EV-xxx`),
+its contract: full text of the included papers, read by `paper-reader`, verified evidence (`EV-xxx`),
 `literature-review.md`, `review check`, then the transition to `GAP_ANALYSIS`.
-Report the number of included and excluded papers, full-text coverage, the
+Report the papers excluded after reading, full-text coverage, the
 evidence collected and the limitations.
 
 ## Step 4 — Scientific gaps

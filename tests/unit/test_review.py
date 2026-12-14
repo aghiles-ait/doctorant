@@ -81,8 +81,7 @@ def repo(settings) -> ProjectRepository:
                         status=SearchStatus.COMPLETED, results=[], tool_version="0", config_hash="h"),
         [p for p in papers if p.paper_id in report.touched_paper_ids],
     )
-    repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=policy)
-    return repo
+    return repo  # à l'état LITERATURE_SEARCH : le tri s'y fait, avant l'état de l'art
 
 
 @pytest.fixture
@@ -95,7 +94,13 @@ def included(repo):
     decide(repo, "PAPER-001", PaperStatus.INCLUDED, "§2 — cadre de gouvernance décentralisée", "alice")
     decide(repo, "PAPER-002", PaperStatus.INCLUDED, "§2 — gouvernance par plusieurs parties", "alice")
     decide(repo, "PAPER-003", PaperStatus.EXCLUDED, "§2 — jeu de données sans gouvernance", "alice")
+    repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice",
+                    policy=repo_policy(repo))
     return repo
+
+
+def repo_policy(repo):
+    return load_settings(repo.dir.parents[2]).policy.model_copy(update={"min_corpus_size": 0})
 
 
 def _fetch(included, settings, fetcher):
@@ -147,10 +152,10 @@ def test_screening_updates_status_and_keeps_history(included):
     assert history[-2:] == [("PAPER-003", PaperStatus.EXCLUDED), ("PAPER-003", PaperStatus.INCLUDED)]
 
 
-def test_screening_requires_literature_review_state(settings):
+def test_screening_starts_with_the_literature_search(settings):
     repo = ProjectRepository(Database(settings.db_path), settings.projects_dir, "beta")
     repo.create("x", actor="alice")
-    with pytest.raises(ReviewError, match="LITERATURE_REVIEW"):
+    with pytest.raises(ReviewError, match="exige LITERATURE_SEARCH ou LITERATURE_REVIEW ou GAP_ANALYSIS"):
         decide(repo, "PAPER-001", PaperStatus.INCLUDED, "r", "alice")
 
 
@@ -343,11 +348,26 @@ def test_review_cannot_start_below_minimum_corpus(settings):
         repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=settings.policy)
 
 
-def test_gap_analysis_requires_complete_review(repo, settings, fetcher):
+def test_review_starts_once_the_corpus_is_screened(repo, settings):
+    policy = settings.policy.model_copy(update={"min_corpus_size": 0})
     with pytest.raises(TransitionError) as refused:
-        repo.transition(ResearchState.GAP_ANALYSIS, actor="alice", policy=settings.policy)
+        repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=policy)
+    assert "3 publications ne sont pas encore triées" in str(refused.value)
+    assert "aucune publication incluse" in str(refused.value)
+    decide_many(repo, [(p, PaperStatus.EXCLUDED, "§2 — titre : hors du périmètre défini") for p in
+                       ("PAPER-001", "PAPER-002", "PAPER-003")], "alice")
+    with pytest.raises(TransitionError, match="aucune publication incluse"):
+        repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=policy)
+    with pytest.raises(ReviewError, match="exige LITERATURE_REVIEW ou GAP_ANALYSIS"):  # pas de texte avant
+        add_evidence(repo, settings, paper_id="PAPER-001", claim="c", quote="q", evidence_type=EvidenceType.METHOD,
+                     page=None, actor="alice")
+
+
+def test_gap_analysis_requires_complete_review(included, settings):
+    with pytest.raises(TransitionError) as refused:
+        included.transition(ResearchState.GAP_ANALYSIS, actor="alice", policy=settings.policy)
     message = str(refused.value)
-    assert "3 publications ne sont pas encore triées" in message
+    assert "texte intégral jamais recherché" in message
     assert "aucune preuve enregistrée" in message
     assert "literature-review.md est absent ou vide" in message
 

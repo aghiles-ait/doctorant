@@ -152,16 +152,16 @@ def test_forced_return_erases_the_later_states(project_ready, apis, lab_root, tm
     assert (project_ready / "literature-review.md").exists() and not (project_ready / "research-proposal.md").exists()
     assert not (project_ready / "drafts").exists()
 
-    # Retour à la recherche : le tri et les preuves disparaissent, le corpus reste à trier.
+    # Retour à la recherche : les preuves et les pages lues disparaissent ; le tri, fait pendant la recherche, reste.
     back("LITERATURE_SEARCH")
-    assert count("evidence") == count("screening_decisions") == 0 and count("searches") > 0
-    assert set(view["papers"]["by_status"]) >= {"included"}
-    assert set(client.get(BASE).json()["papers"]["by_status"]) == {"candidate"}
+    assert count("evidence") == count("page_reads") == 0 and count("searches") > 0
+    assert count("screening_decisions") == before["screening_decisions"]
+    assert set(client.get(BASE).json()["papers"]["by_status"]) == set(view["papers"]["by_status"]) >= {"included"}
     assert not (project_ready / "literature-review.md").exists()
 
     # Retour au périmètre : plus de corpus ; les publications d'aucun autre projet sont supprimées.
     back("SCOPING")
-    assert count("searches") == count("project_papers") == 0
+    assert count("searches") == count("project_papers") == count("screening_decisions") == 0
     assert db.conn.execute("SELECT COUNT(*) FROM papers").fetchone()[0] == 0
     assert (project_ready / "scope.md").exists()
     back("NEW")
@@ -212,3 +212,26 @@ def test_config_form_edits_values_and_keeps_comments(client, lab_root):
         assert client.put("/api/config/research-values.yaml", json={"data": bad}).status_code == 422
     assert client.put("/api/config/autre.yaml", json={"data": {}}).status_code == 422
     assert (lab_root / "config" / "research-values.yaml").read_text() == before
+
+
+def test_pdf_upload_adds_a_paper_like_the_cli(client, project_ready):  # noqa: F811
+    import httpx
+    import respx
+    from conftest import make_pdf
+
+    title = "Verifiable Inference with Confidential GPUs"
+    pdf = make_pdf([f"{title}\nhttps://doi.org/10.1145/3658644.3670001\nWe measure remote attestation overhead "
+                    "for large language model inference on confidential GPUs.", "Results\nFour percent."])
+    work = {"id": "https://openalex.org/W42", "doi": "https://doi.org/10.1145/3658644.3670001", "display_name": title,
+            "publication_date": "2024-10-01", "authorships": [], "type": "article"}
+    with respx.mock:
+        respx.get("https://api.openalex.org/works/doi:10.1145/3658644.3670001").mock(
+            return_value=httpx.Response(200, json=work))
+        added = client.post(f"{BASE}/papers/pdf", params={"filename": "martin.pdf"}, content=pdf,
+                            headers={"content-type": "application/pdf"})
+    assert added.status_code == 200, added.text
+    assert (added.json()["outcome"], added.json()["status"], added.json()["fulltext"]) == ("new", "candidate", "saved")
+    view = client.get(BASE).json()
+    assert view["search_log"][0]["id"] == added.json()["search_id"]
+    refused = client.post(f"{BASE}/papers/pdf", params={"filename": "x.pdf"}, content=b"not a pdf")
+    assert refused.status_code == 409 and "pas un PDF" in refused.json()["detail"]

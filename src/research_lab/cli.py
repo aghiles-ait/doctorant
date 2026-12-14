@@ -26,6 +26,7 @@ from research_lab.evaluation import (
     record_ratings,
 )
 from research_lab.fulltext import FulltextFetcher
+from research_lab.manual import ManualAddError, ProviderResolver, add_pdf
 from research_lab.schemas.evaluation import Rating
 from research_lab.gaps import GapError, add_gap, check_gaps, revise_gap, set_alignment
 from research_lab.schemas.gap import AlignmentDraft, GapDraft
@@ -499,6 +500,45 @@ def corpus_show(project_id: ProjectId, paper_id: Annotated[str, typer.Argument()
             _print_json(p.model_dump(mode="json"))
             return
     _fail(f"{paper_id} absent du corpus de {project_id}")
+
+
+_OUTCOMES = {
+    "new": "nouvelle publication, ajoutée au projet à trier",
+    "added": "déjà connue de la base (autre projet), ajoutée au projet à trier",
+    "in_project": "déjà dans le projet",
+}
+_FULLTEXTS = {"saved": "texte intégral enregistré", "already_available": "texte intégral déjà disponible, inchangé"}
+
+
+@corpus_app.command("add-pdf")
+def corpus_add_pdf(
+    project_id: ProjectId,
+    pdf: Annotated[Path, typer.Argument(help="PDF téléchargé par le chercheur", exists=True, dir_okay=False)],
+    doi: Annotated[str | None, typer.Option("--doi", help="DOI, si le PDF n'en porte pas en 1re ou 2e page")] = None,
+    arxiv: Annotated[str | None, typer.Option("--arxiv", help="Identifiant arXiv, si le PDF n'en porte pas")] = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Ajout manuel d'une publication depuis un PDF : identification, doublons, texte intégral.
+
+    Le DOI ou l'identifiant arXiv est lu dans le PDF (ou donné), les métadonnées viennent d'OpenAlex ou
+    d'arXiv, et leur titre doit figurer dans le PDF. Une nouvelle publication arrive à trier (état
+    LITERATURE_SEARCH) ; pour une publication déjà dans le projet, seul le texte intégral est rattaché.
+    """
+    settings, repo = _context(project_id)
+    _require_project(repo)
+    try:
+        result = add_pdf(repo, settings, pdf.read_bytes(), pdf.name, ProviderResolver(settings), doi=doi, arxiv_id=arxiv)
+    except (ManualAddError, ProjectNotFound) as exc:
+        _fail(str(exc))
+    if as_json:
+        _print_json(result.as_dict())
+        return
+    typer.echo(f"{result.paper_id}  {result.title}")
+    typer.echo(f"  identifiant : {result.identifier}")
+    typer.echo(f"  {_OUTCOMES[result.outcome]} (statut : {result.status})")
+    if result.search_id:
+        typer.echo(f"  journalisé : {result.search_id}")
+    typer.echo(f"  {_FULLTEXTS[result.fulltext]}")
 
 
 @corpus_app.command("check")

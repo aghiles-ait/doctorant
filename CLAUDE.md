@@ -29,6 +29,9 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
 
 - `.claude/agents/doctorant.md` : agent orchestrateur. `scientific-reviewer.md` : reviewer
   indépendant, en lecture seule ; seul auteur des revues (`critique submit`).
+  `paper-screener.md` : trie une publication candidate (titre et résumé), lancé par « Trier maintenant » de
+  l'interface (`screening_jobs.py`, `claude -p --agent paper-screener --allowedTools …`, seule route qui lance
+  un agent ; autorisations sur la ligne de commande, sans dépendre de `settings.json`).
   `paper-reader.md` : lit une publication incluse et enregistre ses preuves, dans son propre contexte
   (au plus 3 en parallèle : le numéro `EV-xxx` est attribué dans la transaction d'enregistrement,
   `ProjectRepository.add_evidence`, depuis le passage pilote du 2026-12-07 où deux lectures ont tourné en parallèle).
@@ -64,6 +67,10 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   les instantanés), seulement dans `fulltext status` et `fulltext show`. Mesuré sur les 67 textes du projet
   decentralized-ai-governance : 4,5 M de caractères de texte principal, 6 textes trop longs (1,4 M), pages
   d'état de l'art −2,4 % (découpage par page), reste 3,0 M à lire.
+  Tri à l'état `LITERATURE_SEARCH` (décision du 2026-12-14) : titres et résumés seulement, raison `§N — …` ;
+  `LITERATURE_SEARCH → LITERATURE_REVIEW` exige aucune candidate et au moins une incluse (`_corpus_ready`) ;
+  l'état de l'art ne fait que lire les incluses (exclusion après lecture encore permise, `_SCREENING_STATES`).
+  Un retour forcé à `LITERATURE_SEARCH` garde le tri (il efface preuves et pages lues).
   Tri en deux passes (même leçon, 100 candidats triés sur résumé = 7,1 M de tokens chez le researcher) :
   `corpus titles` (toutes les candidates en un appel, ~44 000 car. pour les 305 du projet, contre ~520 000 avec
   les résumés), puis `corpus abstracts` (lots de 15), décisions groupées par `corpus decide-batch`
@@ -71,6 +78,13 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   Types de publication (même leçon, rapport juridique de 203 pages retenu sur son résumé) : `scope.md` dit
   au cadrage si les publications juridiques, politiques, de gestion, brevets, livres et rapports sont hors
   périmètre, même avec une architecture (choix du chercheur, propre à chaque sujet : pas de règle dans le code).
+  Ajout manuel (`manual.py`, `corpus add-pdf`, `POST /api/projects/{id}/papers/pdf`, 2026-12-14) : un PDF fourni
+  par le chercheur n'est jamais une source de métadonnées. DOI ou arXiv lu dans les 2 premières pages (ou donné),
+  métadonnées d'OpenAlex (`lookup_doi`) ou d'arXiv (`lookup`), titre officiel exigé dans ces pages (80 % des mots),
+  sinon refus ; pas de publication sans identifiant externe. Journalisé comme une recherche (requête
+  `MANUAL_QUERY_PREFIX`, `total_available` = 1) pour garder provenance et `corpus check` ; arrive `candidate`.
+  Nouvelle publication en `LITERATURE_SEARCH` seulement ; à tout état, rattachement du texte à une publication du projet
+  (`pdf_url` = « dépôt manuel : <fichier> »). Pas de nouveau champ dans les exports (format figé par les instantanés).
   Pas de refus d'inclusion par nombre de pages : un texte trop long reste citable, sa lecture n'est plus exigée.
 - `knowledge/papers/` : PDF et texte extrait page par page (`PAPER-xxx.pages.json`), partagés
   entre projets, non versionnés ; l'empreinte du texte est contrôlée à chaque lecture.

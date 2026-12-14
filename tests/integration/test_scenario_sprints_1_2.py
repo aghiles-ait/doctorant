@@ -89,9 +89,7 @@ def test_scenario_sprints_1_2(lab_root, fixture_text, tmp_path, monkeypatch):
         # Réponses enregistrées plafonnées : examiner tout ce qui est annoncé, ou juger la requête trop large.
         run("corpus", "check", PROJECT)
         policy.write_text(policy.read_text().replace("max_examinable_results: 300", "max_examinable_results: 1"))
-        run("project", "transition", PROJECT, "LITERATURE_REVIEW")
-
-        step("SPRINT 2b — Tri selon scope.md")
+        step("SPRINT 2b — Tri selon scope.md, pendant la recherche")
         papers = json.loads(runner.invoke(app, ["corpus", "list", PROJECT, "--json"]).output)
         ids = {p["arxiv_id"] or p["openalex_id"]: p["paper_id"] for p in papers}
         dam, governance = ids["2504.15676"], ids["2505.04136"]
@@ -100,6 +98,8 @@ def test_scenario_sprints_1_2(lab_root, fixture_text, tmp_path, monkeypatch):
                 run("corpus", "decide", PROJECT, paper_id, "--include", "--reason", "§2 — gouvernance d'agents décentralisés")
             else:
                 run("corpus", "decide", PROJECT, paper_id, "--exclude", "--reason", "§2 — jeux de données ou véhicules, exclus")
+
+        run("project", "transition", PROJECT, "LITERATURE_REVIEW")
 
         step("SPRINT 2b — Texte intégral des publications incluses")
         run("fulltext", "fetch", PROJECT)

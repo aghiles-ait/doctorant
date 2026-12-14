@@ -22,6 +22,9 @@ from research_lab.workflow.state import ResearchState
 # Pendant l'analyse des gaps, les recherches contradictoires ajoutent des publications à trier,
 # à lire et à citer : tri, texte intégral et preuves restent possibles.
 _EVIDENCE_STATES = (ResearchState.LITERATURE_REVIEW, ResearchState.GAP_ANALYSIS)
+# Le tri (titres puis résumés, raison « §N — … ») se fait pendant la recherche bibliographique ; il reste possible
+# pendant l'état de l'art (exclusion après lecture du texte intégral) et l'analyse des gaps (recherches contradictoires).
+_SCREENING_STATES = (ResearchState.LITERATURE_SEARCH, *_EVIDENCE_STATES)
 
 
 class ReviewError(Exception):
@@ -73,7 +76,7 @@ def decide(repo: ProjectRepository, paper_id: str, decision: PaperStatus, reason
 
     La raison cite la section de scope.md qui fonde la décision : « §2 — … ».
     """
-    _require_state(repo, *_EVIDENCE_STATES)
+    _require_state(repo, *_SCREENING_STATES)
     record = _check_decision(repo, paper_id, decision, reason, actor, _scope_text(repo))
     repo.record_decision(record)
     return record
@@ -87,7 +90,7 @@ def decide_many(
     Chaque appel au modèle renvoie toute la conversation : trier 300 candidats un par un coûte
     300 envois du contexte (leçon de l'agent researcher d'iexec-openclaw, 2026-11-30).
     """
-    _require_state(repo, *_EVIDENCE_STATES)
+    _require_state(repo, *_SCREENING_STATES)
     if not decisions:
         raise ReviewError("Aucune décision")
     ids = [paper_id for paper_id, _, _ in decisions]

@@ -119,3 +119,9 @@ class ArxivProvider:
             if len(page) < page_size or (total is not None and start >= total):
                 break
         return ProviderResult(hits=hits[: query.max_results], provider_query=search_query, total_available=total, warnings=warnings)
+
+    def lookup(self, arxiv_id: str) -> tuple[SourceHit | None, str]:
+        """La notice arXiv de cet identifiant (None si arXiv ne le connaît pas) et la requête envoyée."""
+        response = self._http.get(self._config.base_url, params={"id_list": arxiv_id, "max_results": 1})
+        hits, _, _ = parse_feed(response.text)
+        return next((h for h in hits if h.metadata.arxiv_id == arxiv_id), None), f"id_list={arxiv_id}"

@@ -129,7 +129,7 @@ def test_sprint1_project_must_be_imported_then_keeps_working(project_ready, apis
 
 
 def test_literature_review_flow(project_ready, apis, lab_root):
-    """Étape 2b de bout en bout : tri, texte intégral, preuve vérifiée, état de l'art, passage aux gaps."""
+    """Étape 2b de bout en bout : tri (pendant la recherche), texte intégral, preuve vérifiée, état de l'art, passage aux gaps."""
     from conftest import make_pdf
 
     _search()
@@ -145,7 +145,9 @@ def test_literature_review_flow(project_ready, apis, lab_root):
     # Au-delà de max_examinable_results, la requête est jugée trop large : simple avertissement.
     policy_file.write_text(policy_file.read_text().replace("max_examinable_results: 300", "max_examinable_results: 1"))
     assert "requête trop large" in invoke("corpus", "check", PROJECT).output
-    assert invoke("project", "transition", PROJECT, "LITERATURE_REVIEW").exit_code == 0
+    # Corpus complet, mais pas encore trié : l'état de l'art ne lit que les publications retenues.
+    unsorted = invoke("project", "transition", PROJECT, "LITERATURE_REVIEW")
+    assert unsorted.exit_code == 1 and "pas encore triées" in unsorted.output
 
     papers = {p["arxiv_id"] or p["openalex_id"]: p["paper_id"] for p in json.loads(invoke("corpus", "list", PROJECT, "--json").output)}
     dam = papers["2504.15676"]
@@ -165,6 +167,7 @@ def test_literature_review_flow(project_ready, apis, lab_root):
     assert dam in abstracts.output and "1 affichées, 0 autres candidates" in abstracts.output
     result = invoke("corpus", "decide", PROJECT, dam, "--include", "--reason", "§2 — relève du périmètre de scope.md")
     assert result.exit_code == 0 and "0 publications restent à trier" in result.output
+    assert invoke("project", "transition", PROJECT, "LITERATURE_REVIEW").exit_code == 0
 
     page = "Decentralized Autonomous Machines extend autonomy into the physical world, enabling trustless systems."
     respx.get("https://export.arxiv.org/pdf/2504.15676").mock(
@@ -454,4 +457,16 @@ def test_backup_copies_database_fulltexts_and_projects(project_ready, apis, lab_
     assert copy.conn.execute("SELECT COUNT(*) FROM papers").fetchone()[0] > 0
     assert (target / "research" / "projects" / PROJECT / "scope.md").exists()
     assert invoke("db", "backup", str(target)).exit_code == 1  # jamais par-dessus une sauvegarde
+
+
+def test_add_pdf_from_the_command_line(project_ready, tmp_path):
+    from conftest import make_pdf
+
+    pdf = tmp_path / "sans-identifiant.pdf"
+    pdf.write_bytes(make_pdf(["A paper without any identifier on its first pages, long enough to be read.",
+                              "Second page of text."]))
+    result = invoke("corpus", "add-pdf", PROJECT, str(pdf))
+    assert result.exit_code == 1 and "--doi ou --arxiv" in result.output
+    result = invoke("corpus", "add-pdf", PROJECT, str(pdf), "--doi", "pas-un-doi")
+    assert result.exit_code == 1 and "DOI invalide" in result.output
 

@@ -119,6 +119,8 @@ cd web && npm install && npm run build && cd ..   # une fois, puis après chaque
 | `POST /api/projects/{id}/transition` | `project transition [--force]` (jamais les gates) |
 | `POST /api/projects/{id}/search` | `watch search` |
 | `POST /api/projects/{id}/fulltext` | `fulltext fetch` |
+| `POST /api/projects/{id}/papers/pdf?filename=…[&doi=…\|&arxiv_id=…]` | `corpus add-pdf` (corps : le PDF, `application/pdf`) |
+| `POST /api/projects/{id}/papers/{paper_id}/screen`, `GET /api/projects/{id}/screening` | « Trier maintenant » : lance l'agent `paper-screener` sur une publication candidate ; sessions en cours |
 | `POST /api/projects/{id}/repair` | `project resume --repair` |
 | `POST /api/projects/{id}/delete` | `project delete` (identifiant à retaper) |
 | `POST /api/costs/sync` | `costs sync` |
@@ -126,6 +128,13 @@ cd web && npm install && npm run build && cd ..   # une fois, puis après chaque
 
 Les décisions humaines (gates, `eval rate`) n'ont pas d'équivalent dans l'interface ni dans l'API :
 elles restent dans ton terminal.
+
+**« Trier maintenant »** (sous « Ajouter un PDF téléchargé », pour chaque publication ajoutée à la main) :
+seule action de l'interface qui lance un agent. Le serveur démarre en arrière-plan
+`claude -p --agent paper-screener`, limité à `Read`, `corpus show` et `corpus decide` ; l'agent décide sur
+le titre et le résumé selon `scope.md` (raison `§N — …`), la page se met à jour à la fin. Sortie de la
+session : `research/projects/<id>/runs/`, coût compté dans le projet. La commande `claude` est cherchée
+dans `RESEARCH_LAB_CLAUDE`, le `PATH`, puis `~/.local/bin/claude`.
 
 **Développer l'interface** : laisser tourner `research-lab serve`, puis `cd web && npm run dev`
 (Vite, rechargement à chaud ; les appels `/api` sont relayés vers le port 8765).
@@ -135,7 +144,7 @@ elles restent dans ton terminal.
 Ce que fait l'agent, commande par commande. Utile pour comprendre ou débloquer un projet ;
 en temps normal, c'est l'agent qui les lance.
 
-### Périmètre et recherche bibliographique
+### Périmètre, recherche bibliographique et tri
 
 ```bash
 L=.venv/bin/research-lab
@@ -158,22 +167,35 @@ $L project resume decentralized-ai-governance [--repair]
 $L watch search decentralized-ai-governance -q '"AI governance" decentralized' --from 2022-01-01 --to 2026-10-26
 $L corpus list decentralized-ai-governance
 $L corpus show decentralized-ai-governance PAPER-001
+$L corpus add-pdf decentralized-ai-governance ~/Downloads/article.pdf [--doi 10.xxxx/… | --arxiv 2401.01234]
 $L corpus check decentralized-ai-governance
 $L search-log decentralized-ai-governance
+
+# tri, une fois corpus check OK : sur les titres et les résumés, raison « §N — … » (section de scope.md)
+$L corpus titles decentralized-ai-governance       # 1re passe : titres des candidates, une ligne chacune
+$L corpus decide-batch decentralized-ai-governance --exclude "PAPER-004 §2 — titre : …" --exclude "PAPER-009 §3 — titre : …"
+$L corpus abstracts decentralized-ai-governance    # 2e passe : 15 candidates suivantes avec leur résumé
+$L corpus decide-batch decentralized-ai-governance --include "PAPER-001 §2 — …" --exclude "PAPER-002 §2 — …"
+$L corpus decide decentralized-ai-governance PAPER-001 --include --reason "…"   # décision isolée
 ```
+
+**Ajout manuel d'un PDF** (`corpus add-pdf`, ou « Ajouter un PDF téléchargé » dans l'interface) : pour
+un papier que la recherche n'a pas trouvé ou dont le texte n'est pas en accès libre. Le code lit le DOI
+ou l'identifiant arXiv dans les deux premières pages (sinon `--doi` / `--arxiv`), prend les métadonnées
+chez OpenAlex ou arXiv et vérifie que leur titre figure dans le PDF. Il détecte les doublons sur toute
+la base, journalise l'ajout comme une recherche (`SEARCH-xxx`, « ajout manuel : <fichier> ») et
+enregistre le texte intégral. Le papier arrive à trier, comme les autres. Un PDF sans identifiant
+vérifiable est refusé. Après `LITERATURE_SEARCH`, la commande ne fait plus que rattacher un PDF à une
+publication déjà dans le projet.
 
 Les commandes acceptent `--json` pour une sortie exploitable par les Skills.
 
 ### État de l'art
 
 ```bash
-$L project transition decentralized-ai-governance LITERATURE_REVIEW   # exige corpus check OK
-
-$L corpus titles decentralized-ai-governance       # 1re passe : titres des candidates, une ligne chacune
-$L corpus decide-batch decentralized-ai-governance --exclude "PAPER-004 §2 — titre : …" --exclude "PAPER-009 §3 — titre : …"
-$L corpus abstracts decentralized-ai-governance    # 2e passe : 15 candidates suivantes avec leur résumé
-$L corpus decide-batch decentralized-ai-governance --include "PAPER-001 §2 — …" --exclude "PAPER-002 §2 — …"
-$L corpus decide decentralized-ai-governance PAPER-001 --include --reason "…"   # décision isolée
+# exige corpus check OK, aucune candidate restant à trier et au moins une publication incluse
+$L project transition decentralized-ai-governance LITERATURE_REVIEW
+# une publication incluse peut encore être exclue après lecture : corpus decide … --exclude --reason "§N — …"
 
 $L fulltext fetch decentralized-ai-governance      # PDF en accès libre des publications incluses
 $L fulltext status decentralized-ai-governance

@@ -2,8 +2,9 @@
 
 Chaque requête relit la base : l'interface montre toujours l'état courant. Les routes d'écriture font les mêmes
 opérations déterministes que la CLI, avec les mêmes contrôles (création et suppression de projet, dépôt de
-scope.md, paramètres de config/, transition, recherche, texte intégral, régénération des exports, coûts, sauvegarde). Les décisions humaines restent dans le terminal
-(`gate approve`, `gate revise`, `eval rate`) : aucune route ne les expose. Le serveur n'écoute que sur 127.0.0.1
+scope.md, paramètres de config/, transition, recherche, ajout manuel d'un PDF, texte intégral, régénération des exports, coûts, sauvegarde). Les décisions humaines restent dans le terminal
+(`gate approve`, `gate revise`, `eval rate`) : aucune route ne les expose. Seule exception aux opérations
+déterministes : « Trier maintenant » lance l'agent paper-screener sur une publication (screening_jobs.py). Le serveur n'écoute que sur 127.0.0.1
 et refuse les écritures venues d'une autre origine.
 """
 
@@ -18,6 +19,7 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
 
 from research_lab.backup import backup_lab
@@ -25,6 +27,8 @@ from research_lab.config import Settings, load_settings
 from research_lab.config_edit import ConfigEditError, update_config
 from research_lab.costs import sync
 from research_lab.fulltext import FulltextFetcher
+from research_lab.manual import ManualAddError, ProviderResolver, add_pdf
+from research_lab.screening_jobs import ScreeningJobError, ScreeningJobs
 from research_lab.providers import build_providers
 from research_lab.review import ReviewError, fetch_fulltexts
 from research_lab.schemas.paper import Source
@@ -88,6 +92,7 @@ class SearchRequest(BaseModel):
 
 def create_app(root: Path | None = None, web_dist: Path | None = None) -> FastAPI:
     app = FastAPI(title="research-lab", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    screening = ScreeningJobs()
 
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -253,6 +258,39 @@ def create_app(root: Path | None = None, web_dist: Path | None = None) -> FastAP
             except ReviewError as exc:
                 raise HTTPException(409, str(exc))
             return [r.model_dump(mode="json", include={"paper_id", "status", "page_count", "error"}) for r in records]
+
+    @app.post("/api/projects/{project_id}/papers/pdf")
+    async def upload_pdf(
+        project_id: str, request: Request, filename: str, doi: str | None = None, arxiv_id: str | None = None
+    ) -> dict:
+        """`corpus add-pdf` : PDF dans le corps de la requête (application/pdf), identifié par son DOI ou arXiv."""
+        pdf = await request.body()
+
+        def run() -> dict:
+            with lab() as (settings, db):
+                repo = repository(settings, db, project_id)
+                try:
+                    result = add_pdf(repo, settings, pdf, filename, ProviderResolver(settings), doi=doi, arxiv_id=arxiv_id)
+                except (ManualAddError, ProjectNotFound) as exc:
+                    raise HTTPException(409, str(exc))
+                return result.as_dict()
+
+        return await run_in_threadpool(run)
+
+    @app.post("/api/projects/{project_id}/papers/{paper_id}/screen", status_code=202)
+    def screen_paper(project_id: str, paper_id: str) -> dict:
+        """« Trier maintenant » : lance l'agent paper-screener (claude -p) sur une publication candidate."""
+        with lab() as (settings, db):
+            repo = repository(settings, db, project_id)
+            try:
+                return screening.start(repo, settings, paper_id).as_dict()
+            except ScreeningJobError as exc:
+                raise HTTPException(409, str(exc))
+
+    @app.get("/api/projects/{project_id}/screening")
+    def screening_status(project_id: str) -> list[dict]:
+        """Sessions de tri lancées depuis l'interface depuis le démarrage du serveur."""
+        return [job.as_dict() for job in screening.for_project(project_id)]
 
     @app.post("/api/projects/{project_id}/repair")
     def repair(project_id: str) -> dict:

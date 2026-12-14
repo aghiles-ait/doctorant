@@ -26,7 +26,11 @@ def parse_retry_after(value: str | None) -> float | None:
 
 
 class ProviderError(Exception):
-    """Échec d'une source après épuisement des relances."""
+    """Échec d'une source après épuisement des relances (`status` : code HTTP d'une erreur définitive)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -76,7 +80,7 @@ class HttpClient:
             else:
                 if response.status_code not in _RETRYABLE_STATUS:
                     if response.is_error:
-                        raise ProviderError(f"HTTP {response.status_code} sur {response.url}")
+                        raise ProviderError(f"HTTP {response.status_code} sur {response.url}", status=response.status_code)
                     return response
                 attempts.append(f"HTTP {response.status_code} sur {response.url}")
                 retry_after = parse_retry_after(response.headers.get("retry-after"))

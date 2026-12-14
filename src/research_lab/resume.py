@@ -21,8 +21,10 @@ from research_lab.workflow.transitions import TransitionError, check_transition
 _STEPS: dict[S, tuple[str, str]] = {
     S.NEW: ("step 1", "`project transition <id> SCOPING`"),
     S.SCOPING: ("step 1", "rédiger scope.md, puis `project transition <id> LITERATURE_SEARCH`"),
-    S.LITERATURE_SEARCH: ("step 2 — skill scientific-watch", "rechercher jusqu'à `corpus check` OK"),
-    S.LITERATURE_REVIEW: ("step 3 — skill literature-review", "trier, lire, extraire les preuves, `review check`"),
+    S.LITERATURE_SEARCH: (
+        "step 2 — skill scientific-watch", "rechercher jusqu'à `corpus check` OK, puis trier sur titres et résumés"
+    ),
+    S.LITERATURE_REVIEW: ("step 3 — skill literature-review", "lire le texte intégral des incluses, preuves, `review check`"),
     S.GAP_ANALYSIS: (
         "steps 4-5 — skills gap-analysis, values-alignment", "gaps, recherches contradictoires, alignement, `gate submit`"
     ),
