@@ -63,13 +63,15 @@ export function ConfigPage() {
 
   return (
     <>
-      <div className="phead">
-        <h2>Paramètres</h2>
-        <div className="meta">Communs à tous les projets, lus dans <code>config/</code>. « Modifier » ouvre un formulaire
+      <div className="hero">
+        <div className="eyebrow"><span className="tag">Configuration du laboratoire</span><span className="sep">•</span>
+          <span>config/</span></div>
+        <h1>Paramètres</h1>
+        <div className="intro">Communs à tous les projets, lus dans <code>config/</code>. « Modifier » ouvre un formulaire
           pré-rempli ; le fichier est validé avant d'être écrit, commentaires conservés.</div>
       </div>
-      {saved && <div className="next"><b>✓ Enregistré</b>{saved}</div>}
-      <div className="next">
+      {saved && <div className="card note ok"><b>✓ Enregistré</b>{saved}</div>}
+      <div className="card note">
         <b>Traçabilité</b>
         Chaque recherche enregistre l'empreinte de la configuration (sources et politique) en vigueur, et chaque évaluation
         sur les valeurs celle des valeurs et des scores. Modifier ces fichiers ne change pas le passé : les évaluations

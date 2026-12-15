@@ -25,7 +25,7 @@ function Reason({ reason, sections }: { reason: string; sections: Record<string,
 export function SearchTable({ project }: { project: ProjectView }) {
   if (!project.search_log.length) return null;
   return (
-    <details open>
+    <details>
       <summary>{project.search_log.length} recherches (search-log.json)</summary>
       <div className="tablewrap"><table>
         <thead><tr><th>Id</th><th>Date</th><th>Requête</th><th>Période</th>
@@ -60,7 +60,7 @@ export function CorpusTable({ project, only }: { project: ProjectView; only?: st
   const shown = all.filter((p: Paper) =>
     (!status || p.status === status) && (!needle || `${p.id} ${p.title} ${p.venue ?? ""}`.toLowerCase().includes(needle)));
   return (
-    <details open={!only}>
+    <details>
       <summary>{all.length} publications {only ? "incluses" : "au corpus (papers.json)"}</summary>
       <div className="filters">
         {!only && (

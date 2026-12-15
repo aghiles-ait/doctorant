@@ -16,11 +16,14 @@ export function StateDetail({ project, workflow, state, onOpenDocument, onChange
     : order.indexOf(state) < order.indexOf(project.state)
       ? <Badge tone="ok">{visits > 1 ? `franchi ${visits} fois` : "franchi"}</Badge> : <Badge>à venir</Badge>;
   const doc = (name: string) => project.documents.includes(name)
-    ? <button className="file" onClick={() => onOpenDocument(name)}>📄 lire {name}</button> : null;
+    ? <button className="file" onClick={() => onOpenDocument(name)}>↗ lire {name}</button> : null;
   return (
-    <div className="card">
-      <h3>{STATES[state].label} <span className="sub">{state}</span> {status}</h3>
-      <p className="sub">{STATES[state].description}</p>
+    <div className="card" id="detail">
+      <div className="cardhead">
+        <span className="glyph">§{order.indexOf(state) + 1}</span>
+        <div className="ttl"><h3>{STATES[state].label}</h3><span className="mono">{state} · {STATES[state].description}</span></div>
+        <div className="right">{status}<span className="step">étape {order.indexOf(state) + 1} / {order.length}</span></div>
+      </div>
       <div className="files">
         {workflow.deliverables[state].map((name) => {
           const f = project.files[name];

@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import type { ProjectView, State } from "../types";
-import { GATES, STATES } from "../workflow";
+import { AI_STATES, GATES, STATES } from "../workflow";
 
 // Disposition en serpent : NEW → … → Gate 1 sur la première ligne, puis retour de droite à gauche.
 const W = 168, H = 66;
@@ -62,6 +62,13 @@ export function StateDiagram({ project, states, selected, onSelect }: Props) {
         <rect x={X(c) - W / 2} y={Y(r) - H / 2} width={W} height={H} rx={gate ? 22 : 10} />
         <text x={X(c)} y={Y(r) - 3} textAnchor="middle">{STATES[s].label}</text>
         <text className="code" x={X(c)} y={Y(r) + 16} textAnchor="middle">{gate ? "décision humaine" : s}</text>
+        {AI_STATES.has(s) && (
+          <g className="ai-mark">
+            <title>Étape menée par un agent IA</title>
+            <circle cx={X(c) - W / 2 + 4} cy={Y(r) - H / 2 + 2} r={15} />
+            <use href="#ai" x={X(c) - W / 2 - 7} y={Y(r) - H / 2 - 9} width={22} height={22} />
+          </g>
+        )}
         {visits > 1 && <text className="visits" x={X(c) + W / 2 - 8} y={Y(r) - H / 2 + 15} textAnchor="end">{visits}×</text>}
       </g>
     );
@@ -76,6 +83,14 @@ export function StateDiagram({ project, states, selected, onSelect }: Props) {
               <path d="M0,0 L10,5 L0,10 z" fill={fill} />
             </marker>
           ))}
+          {/* Icône « IA » : deux étoiles à quatre branches et « AI » dans un cadre arrondi ouvert. */}
+          <symbol id="ai" viewBox="0 0 24 24">
+            <path d="M7,1.5 Q7,8 13,8 Q7,8 7,14.5 Q7,8 1,8 Q7,8 7,1.5 Z" />
+            <path d="M14.5,0.5 Q14.5,3 17,3 Q14.5,3 14.5,5.5 Q14.5,3 12,3 Q14.5,3 14.5,0.5 Z" />
+            <path d="M15,6.5 H20 A3,3 0 0 1 23,9.5 V20 A3,3 0 0 1 20,23 H8.5 A3,3 0 0 1 5.5,20 V16.5" fill="none"
+              stroke="currentColor" strokeWidth="1.6" />
+            <text x="14.5" y="20.2" textAnchor="middle">AI</text>
+          </symbol>
         </defs>
         {forward}{loops}{nodes}
       </svg>

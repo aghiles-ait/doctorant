@@ -32,6 +32,12 @@ export const PRODUCES: Partial<Record<State, string>> = {
 
 export const GATES = new Set<State>(["AWAITING_GATE_1", "AWAITING_GATE_2"]);
 
+// États menés par un agent (skill ou agent cités par `project resume`) : signalés par une icône « IA ».
+export const AI_STATES = new Set<State>([
+  "LITERATURE_SEARCH", "LITERATURE_REVIEW", "GAP_ANALYSIS", "PROBLEM_FORMULATION", "SOLUTION_DESIGN",
+  "SCIENTIFIC_REVIEW", "PROPOSAL_DRAFT",
+]);
+
 export const label = (state: string) => STATES[state as State]?.label ?? state;
 
 export const fmtDate = (s?: string | null) =>
