@@ -93,19 +93,15 @@ export function Transitions({ project, onChanged }: { project: ProjectView; onCh
   const [target, setTarget] = useState<State | "">("");
   const fromGate = GATES.has(project.state);
   const states = Object.keys(STATES) as State[];
-  // Depuis une gate : retour en arrière seulement (avancer reste la décision humaine, dans le terminal).
-  const forceable = states.filter((s) => s !== project.state && !GATES.has(s) && s !== "COMPLETED"
-    && (!fromGate || states.indexOf(s) < states.indexOf(project.state)));
-  const force = () => {
+  // Seul le retour en arrière se force ; en avant, les préconditions s'appliquent (boutons « Passer à »).
+  const earlier = states.filter((s) => states.indexOf(s) < states.indexOf(project.state) && !GATES.has(s));
+  const back = () => {
     if (!target) return;
-    const back = states.indexOf(target) < states.indexOf(project.state);
     const erased = states.slice(states.indexOf(target) + 1).filter((s) => PRODUCES[s])
       .map((s) => `• ${label(s)} : ${PRODUCES[s]}`);
-    const ok = confirm(back
-      ? `Revenir à « ${label(target)} » ?\n\nSuppression DÉFINITIVE de tout ce qu'ont produit les états suivants, `
-        + `et de leurs passages dans l'historique :\n${erased.join("\n")}\n\nLes identifiants supprimés ne seront pas réattribués.`
-      : `Forcer le passage de « ${label(project.state)} » à « ${label(target)} », sans contrôle des préconditions ?\n\n`
-        + "La transition est tracée comme forcée dans l'historique.");
+    const ok = confirm(`Revenir à « ${label(target)} » ?\n\nSuppression DÉFINITIVE de tout ce qu'ont produit les `
+      + `états suivants, et de leurs passages dans l'historique :\n${erased.join("\n")}\n\n`
+      + "Les identifiants supprimés ne seront pas réattribués.");
     if (ok) move.go(target, true);
   };
   const next = Object.entries(project.resume.next_steps).filter(([t]) => !GATES.has(t as State) && !fromGate);
@@ -115,19 +111,19 @@ export function Transitions({ project, onChanged }: { project: ProjectView; onCh
         <Button key={t} busy={move.busy} disabled={problems.length > 0} title={problems.join(" ; ")}
           onClick={() => move.go(t, false)}>Passer à « {label(t)} »</Button>
       ))}
-      <details>
-        <summary>Revenir à un état antérieur ou forcer une transition</summary>
+      {earlier.length > 0 && <details>
+        <summary>Revenir à un état antérieur</summary>
         <div className="filters">
           <select value={target} onChange={(e) => setTarget(e.target.value as State)}>
             <option value="">État cible…</option>
-            {forceable.map((s) => <option key={s} value={s}>{STATES[s].label} ({s})</option>)}
+            {earlier.map((s) => <option key={s} value={s}>{STATES[s].label} ({s})</option>)}
           </select>
-          <Button busy={move.busy} disabled={!target} onClick={force}>Forcer</Button>
+          <Button busy={move.busy} disabled={!target} onClick={back} className="act danger">Revenir</Button>
           <span className="sub">{fromGate
-            ? "Depuis une gate, seulement en arrière (la soumission est effacée) ; approuver ou réviser se fait dans le terminal (research-lab gate approve / revise)."
-            : "Les gates et « Terminé » ne s'atteignent jamais ainsi."}</span>
+            ? "La soumission à la gate est effacée ; approuver ou réviser se fait dans le terminal (research-lab gate approve / revise)."
+            : "Pour avancer, utiliser les boutons « Passer à » : leurs conditions s'appliquent toujours."}</span>
         </div>
-      </details>
+      </details>}
       <Failure error={move.error} />
     </div>
   );

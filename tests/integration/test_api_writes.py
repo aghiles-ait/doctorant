@@ -46,7 +46,7 @@ def test_transitions_keep_preconditions_and_gates(client):
     assert forced.json()["state"] == "SCOPING"
     history = client.get(BASE).json()["history"]  # rembobiné : plus de passage par LITERATURE_SEARCH
     assert [c["to_state"] for c in history] == ["NEW", "SCOPING"]
-    for target in ("AWAITING_GATE_1", "COMPLETED"):  # jamais, même forcé
+    for target in ("LITERATURE_REVIEW", "AWAITING_GATE_1", "COMPLETED"):  # en avant : jamais forcé
         assert client.post(f"{BASE}/transition", json={"target": target, "force": True}).status_code == 409
 
 
@@ -95,7 +95,9 @@ def test_delete_a_complete_project(project_ready, apis, lab_root, tmp_path, monk
 
     # Le même identifiant peut resservir ; une nouvelle recherche reçoit de nouveaux numéros.
     assert client.post("/api/projects", json={"project_id": PROJECT, "topic": "Nouveau départ"}).status_code == 201
-    client.post(f"{BASE}/transition", json={"target": "LITERATURE_SEARCH", "force": True})
+    assert client.post(f"{BASE}/transition", json={"target": "SCOPING"}).status_code == 200
+    (project_ready / "scope.md").write_text("# Scope\n\n## 1. Question\nNouveau départ.\n")
+    assert client.post(f"{BASE}/transition", json={"target": "LITERATURE_SEARCH"}).status_code == 200
     execution = client.post(f"{BASE}/search", json={"query": "decentralized autonomous machines"}).json()
     assert execution["search_id"] == f"SEARCH-{before['SEARCH'] + 1:03d}"
     assert min(int(p.split("-")[1]) for p in execution["new_paper_ids"]) == before["PAPER"] + 1
@@ -175,7 +177,8 @@ def test_cli_forced_return_is_human_only(project_ready, monkeypatch):  # noqa: F
 
     refused = invoke("project", "transition", PROJECT, "SCOPING", "--force")
     assert refused.exit_code == 1 and "Retour en arrière refusé" in refused.output
-    assert invoke("project", "transition", PROJECT, "LITERATURE_REVIEW", "--force").exit_code == 0  # en avant : libre
+    forward = invoke("project", "transition", PROJECT, "LITERATURE_REVIEW", "--force")
+    assert forward.exit_code == 1 and "seul le retour en arrière" in forward.output
     monkeypatch.setattr(cli, "human_check_failure", lambda: None)
     wrong = runner.invoke(cli.app, ["project", "transition", PROJECT, "SCOPING", "--force"], input="autre\n")
     assert wrong.exit_code == 1 and "rien n'a changé" in wrong.output

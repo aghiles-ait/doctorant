@@ -251,7 +251,7 @@ def project_transition(
     project_id: ProjectId,
     target: Annotated[ResearchState, typer.Argument(help="État cible")],
     force: Annotated[
-        bool, typer.Option("--force", help="N'importe quel état, sans précondition (hors gates) ; tracé dans l'historique")
+        bool, typer.Option("--force", help="Retour en arrière vers un état antérieur (hors gates) : efface ce qu'ont produit les états suivants")
     ] = False,
 ) -> None:
     """Fait passer le projet à l'état suivant si les préconditions sont remplies."""

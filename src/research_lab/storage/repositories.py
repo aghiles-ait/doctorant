@@ -535,7 +535,7 @@ class ProjectRepository:
         )
 
     def transition(self, target: ResearchState, actor: str, policy: PolicyConfig, force: bool = False) -> Project:
-        """Change d'état ; `force` saute les préconditions (pas le contrôle humain des gates)."""
+        """Change d'état ; `force` ne sert qu'au retour en arrière (jamais vers une gate)."""
         project = self.load_project()
         if force:
             check_forced_transition(project.state, target)

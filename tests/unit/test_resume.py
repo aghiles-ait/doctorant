@@ -4,6 +4,7 @@ Chaque scénario rouvre la base comme le ferait une nouvelle session : rien ne v
 """
 
 import pytest
+from conftest import jump_to_state
 from test_critique import MAJOR, _review, reviewing  # noqa: F401 — fixtures partagées
 from test_gaps import _alignment, _contradictory_search, _draft, analysis  # noqa: F401
 from test_gate import human, ready, submitted  # noqa: F401
@@ -12,6 +13,7 @@ from test_review import _evidence, fetcher, included, repo, settings, with_fullt
 from test_solutions import _comparison, _solution, _two_solutions, design  # noqa: F401
 
 from research_lab.critique import submit_review
+from research_lab.questions import add_question
 from research_lab.resume import _STEPS, resume_report
 from research_lab.schemas.gate import GateDecisionType
 from research_lab.storage import repositories
@@ -65,15 +67,15 @@ def test_resume_during_review_waits_for_reviewer_then_follows_verdict(reviewing,
     assert "MAJOR_REVISION" in report.next_steps[str(S.PROPOSAL_DRAFT)][0]
 
 
-def test_crash_after_commit_leaves_stale_exports_that_resume_repairs(design, settings, monkeypatch):
+def test_crash_after_commit_leaves_stale_exports_that_resume_repairs(formulation, settings, monkeypatch):
     """Interruption entre l'écriture dans la base et la régénération des exports."""
-    _two_solutions(design)
+    add_question(formulation, _question(), "", "agent")
     with monkeypatch.context() as m:
         m.setattr(ProjectRepository, "export", lambda self: (_ for _ in ()).throw(KeyboardInterrupt))
         with pytest.raises(KeyboardInterrupt):
-            design.transition(S.PROBLEM_FORMULATION, actor="agent", policy=settings.policy, force=True)
-    resumed = reopen(design)
-    assert resumed.load_project().state == S.PROBLEM_FORMULATION  # la base fait foi
+            formulation.transition(S.SOLUTION_DESIGN, actor="agent", policy=settings.policy)
+    resumed = reopen(formulation)
+    assert resumed.load_project().state == S.SOLUTION_DESIGN  # la base fait foi
     assert resume_report(resumed, settings).stale_exports == ["project.yaml"]
     resumed.export()
     assert resume_report(resumed, settings).stale_exports == []
@@ -85,15 +87,16 @@ def test_deleted_or_edited_exports_are_detected(design, settings):
     assert resume_report(design, settings).stale_exports == ["gaps.json", "research-questions.json"]
 
 
-def test_interrupted_write_is_rolled_back(design, settings, monkeypatch):
+def test_interrupted_write_is_rolled_back(formulation, settings, monkeypatch):
     """Interruption au milieu d'une transaction : ni changement d'état, ni historique partiel."""
-    before = design.load_project()
+    add_question(formulation, _question(), "", "agent")
+    before = formulation.load_project()
     monkeypatch.setattr(
         repositories, "_insert_state_change", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt)
     )
     with pytest.raises(KeyboardInterrupt):
-        design.transition(S.SCIENTIFIC_REVIEW, actor="agent", policy=settings.policy, force=True)
-    assert reopen(design).load_project() == before
+        formulation.transition(S.SOLUTION_DESIGN, actor="agent", policy=settings.policy)
+    assert reopen(formulation).load_project() == before
 
 
 def test_interrupted_gate_decision_is_rolled_back(submitted, monkeypatch, human):
@@ -108,5 +111,5 @@ def test_interrupted_gate_decision_is_rolled_back(submitted, monkeypatch, human)
 
 
 def test_forced_transition_is_reported(design, settings):
-    design.transition(S.SCIENTIFIC_REVIEW, actor="agent", policy=settings.policy, force=True)
+    jump_to_state(design, S.SCIENTIFIC_REVIEW)
     assert resume_report(reopen(design), settings).last_change_forced

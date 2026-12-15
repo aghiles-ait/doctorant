@@ -120,9 +120,10 @@ Python ≥ 3.12, environnement dans `.venv/` (voir README.md pour l'installation
   Une preuve ne se modifie pas : elle se retire (`evidence withdraw`) et une nouvelle est créée.
   Un gap, une question ou une solution se révise par une nouvelle version (`… revise`) ;
   les versions précédentes sont conservées.
-- Les transitions du workflow sont contrôlées par `workflow/transitions.py` (`--force` saute les
-  préconditions, sauf vers ou depuis les gates ; en avant, il reste tracé dans l'historique ; en arrière, il
-  efface tout ce qu'ont produit les états suivants, historique compris, et reste réservé à un humain) ; les validations
+- Les transitions du workflow sont contrôlées par `workflow/transitions.py` (`--force` ne sert
+  qu'au retour en arrière, jamais vers une gate (décision du 2026-12-14 : en avant, les préconditions
+  s'appliquent toujours) ; il efface tout ce qu'ont produit les états suivants, historique compris, et reste
+  réservé à un humain) ; les validations
   humaines (Gate 1, Gate 2) ne doivent jamais pouvoir être effectuées par un agent : ne jamais
   lancer `gate approve` / `gate revise`, ni appeler `decide_gate_1` / `decide_gate_2`, ni contourner
   le contrôle `human_check_failure` (variable `CLAUDECODE`, terminal interactif). Les tests le simulent

@@ -116,7 +116,7 @@ cd web && npm install && npm run build && cd ..   # une fois, puis après chaque
 | `GET /api/config`, `PUT /api/config/{name}` | Réglages de `config/` (validés, commentaires conservés) |
 | `POST /api/projects` | `project init` |
 | `PUT /api/projects/{id}/documents/scope.md` | Dépôt de `scope.md` (état `SCOPING`) |
-| `POST /api/projects/{id}/transition` | `project transition [--force]` (jamais vers une gate ; depuis une gate, seulement en arrière) |
+| `POST /api/projects/{id}/transition` | `project transition [--force]` (`force` : retour en arrière seulement, jamais vers une gate) |
 | `POST /api/projects/{id}/search` | `watch search` |
 | `POST /api/projects/{id}/fulltext` | `fulltext fetch` |
 | `POST /api/projects/{id}/papers/pdf?filename=…[&doi=…\|&arxiv_id=…]` | `corpus add-pdf` (corps : le PDF, `application/pdf`) |
@@ -152,9 +152,9 @@ $L project init decentralized-ai-governance --topic "Decentralized AI governance
 $L project transition decentralized-ai-governance SCOPING
 # rédiger research/projects/decentralized-ai-governance/scope.md
 $L project transition decentralized-ai-governance LITERATURE_SEARCH
-# développement : n'importe quel état, en avant ou en arrière, sans précondition (hors gates) ;
-# la transition est marquée `forced` dans l'historique
-$L project transition decentralized-ai-governance SOLUTION_DESIGN --force
+# retour en arrière (dans ton terminal, avec confirmation) : efface ce qu'ont produit les états suivants ;
+# en avant, jamais de --force : les préconditions s'appliquent toujours
+$L project transition decentralized-ai-governance LITERATURE_SEARCH --force
 # qualité : indicateurs Q1-Q5 ; notation humaine (dans ton terminal) ; synthèse tous projets
 $L eval report decentralized-ai-governance
 $L eval rate decentralized-ai-governance

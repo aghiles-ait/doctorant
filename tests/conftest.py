@@ -70,3 +70,19 @@ def lab_root(tmp_path, monkeypatch) -> Path:
     monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
     monkeypatch.delenv("OPENALEX_MAILTO", raising=False)
     return tmp_path
+
+
+def jump_to_state(repo, target, actor: str = "agent"):
+    """Saut d'état écrit directement en base, tracé comme forcé, sans préconditions.
+
+    Raccourci de mise en place des tests, et forme des transitions forcées en avant qu'acceptaient les versions
+    antérieures (un projet existant peut en avoir dans son historique ; `eval report` et `resume` les signalent).
+    `project transition --force` ne sert plus qu'au retour en arrière."""
+    from research_lab.schemas.project import StateChange
+    from research_lab.storage.repositories import now
+
+    change = StateChange(from_state=repo.load_project().state, to_state=target, at=now(), actor=actor, forced=True)
+    with repo.db.transaction() as conn:
+        repo._apply_state_change(conn, change)
+    repo.export()
+    return repo.load_project()

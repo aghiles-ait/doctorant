@@ -61,24 +61,21 @@ def test_state_survives_reload(tmp_path, repo):
     assert reopened.load_project().state == ResearchState.SCOPING
 
 
-def test_forced_transition_skips_preconditions_and_is_traced(repo):
+def test_forced_transition_only_goes_backwards(repo):
     repo.transition(ResearchState.SCOPING, actor="alice", policy=POLICY)
     with pytest.raises(TransitionError, match="scope.md"):
         repo.transition(ResearchState.LITERATURE_SEARCH, actor="alice", policy=POLICY)
-    repo.transition(ResearchState.SOLUTION_DESIGN, actor="alice", policy=POLICY, force=True)
-    assert [(c.to_state, c.forced) for c in repo.load_project().history[-2:]] == [
-        (ResearchState.SCOPING, False), (ResearchState.SOLUTION_DESIGN, True),
-    ]
-    assert "forced: true" in repo.project_file.read_text()
+    # En avant, forcer ne saute aucune précondition.
+    for target in (ResearchState.LITERATURE_SEARCH, ResearchState.SOLUTION_DESIGN):
+        with pytest.raises(TransitionError, match="seul le retour en arrière"):
+            repo.transition(target, actor="alice", policy=POLICY, force=True)
+    assert repo.load_project().state == ResearchState.SCOPING
     # Retour en arrière forcé : l'historique est rembobiné, comme si l'état n'avait jamais été atteint.
+    repo.scope_file.write_text("# Scope\n")
+    repo.transition(ResearchState.LITERATURE_SEARCH, actor="alice", policy=POLICY)
     repo.transition(ResearchState.SCOPING, actor="alice", policy=POLICY, force=True)
     assert [c.to_state for c in repo.load_project().history] == [ResearchState.NEW, ResearchState.SCOPING]
-    # Vers un état jamais atteint (sauté par une transition forcée), le retour reste tracé.
-    repo.transition(ResearchState.SOLUTION_DESIGN, actor="alice", policy=POLICY, force=True)
-    repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=POLICY, force=True)
-    assert [(c.from_state, c.to_state, c.forced) for c in repo.load_project().history[-1:]] == [
-        (ResearchState.SCOPING, ResearchState.LITERATURE_REVIEW, True),
-    ]
+    assert not any(c.forced for c in repo.load_project().history)
 
 
 @pytest.mark.parametrize("target", [ResearchState.AWAITING_GATE_1, ResearchState.AWAITING_GATE_2, ResearchState.COMPLETED])
@@ -88,9 +85,8 @@ def test_forced_transition_cannot_bypass_gates(repo, target):
 
 
 def test_forced_transition_requires_a_different_state(repo):
-    repo.transition(ResearchState.GAP_ANALYSIS, actor="alice", policy=POLICY, force=True)
     with pytest.raises(TransitionError, match="déjà"):
-        repo.transition(ResearchState.GAP_ANALYSIS, actor="alice", policy=POLICY, force=True)
+        repo.transition(ResearchState.NEW, actor="alice", policy=POLICY, force=True)
 
 
 def test_forced_transition_leaves_a_gate_only_backwards():

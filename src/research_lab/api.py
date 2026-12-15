@@ -221,7 +221,7 @@ def create_app(root: Path | None = None, web_dist: Path | None = None) -> FastAP
 
     @app.post("/api/projects/{project_id}/transition")
     def transition(project_id: str, body: TransitionRequest) -> dict:
-        """`project transition [--force]` ; les gates restent refusées, forcées ou non."""
+        """`project transition [--force]` ; `force` : retour en arrière seulement, jamais vers une gate."""
         with lab() as (settings, db):
             repo = repository(settings, db, project_id)
             try:

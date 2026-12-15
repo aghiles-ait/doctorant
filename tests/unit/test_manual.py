@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 import httpx
 import pytest
 import respx
-from conftest import make_pdf
+from conftest import jump_to_state, make_pdf
 
 from research_lab.config import load_settings
 from research_lab.corpus import check_corpus, merge_hits
@@ -65,7 +65,7 @@ def _project(settings, project_id: str, state: ResearchState = ResearchState.LIT
     repo.scope_file.write_text("# Scope\n\n## 1. Question\nInférence vérifiable.\n")
     repo.transition(ResearchState.LITERATURE_SEARCH, actor="alice", policy=policy)
     if state == ResearchState.LITERATURE_REVIEW:
-        repo.transition(ResearchState.LITERATURE_REVIEW, actor="alice", policy=policy, force=True)
+        jump_to_state(repo, ResearchState.LITERATURE_REVIEW, actor="alice")
     return repo
 
 
@@ -216,8 +216,7 @@ def test_new_paper_needs_literature_search(settings):
 def test_full_text_of_a_project_paper_can_be_attached_after_the_search(settings):
     review = _project(settings, "gamma")
     _search(review, "SEARCH-001", [HIT])
-    review.transition(ResearchState.LITERATURE_REVIEW, actor="alice",
-                      policy=settings.policy.model_copy(update={"min_corpus_size": 0}), force=True)
+    jump_to_state(review, ResearchState.LITERATURE_REVIEW, actor="alice")
     assert add_pdf(review, settings, PDF_WITH_DOI, "a.pdf", FakeResolver()).outcome == "in_project"
 
 
